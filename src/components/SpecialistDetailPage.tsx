@@ -122,9 +122,9 @@ export const SpecialistDetailPage: React.FC<SpecialistDetailPageProps> = ({
           </div>
 
           <div className="text-left sm:text-right bg-black/40 p-4 rounded-2xl border border-white/5 w-full sm:w-auto">
-            <div className="text-[11px] text-gray-400 uppercase tracking-wider font-semibold">Valor por minuto</div>
+            <div className="text-[11px] text-gray-400 uppercase tracking-wider font-semibold">Consumo por minuto</div>
             <div className="text-2xl font-black text-white font-mono">
-              R$ {dec(consultant.pricePerMinute)}
+              {dec(consultant.pricePerMinute)} min do saldo
             </div>
           </div>
         </div>
