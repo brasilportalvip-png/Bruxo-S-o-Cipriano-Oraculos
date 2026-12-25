@@ -10,7 +10,7 @@ export const ORACLE_DESCRIPTIONS: Record<string, {
   canonical: string;
 }> = {
   tarot: {
-    title: 'Consulta de Tarot Online ao Vivo — 78 Arcanos',
+    title: 'Consulta de Tarot Online — 78 Arcanos',
     h1: 'Tarot Sagrado: Revelação de Caminhos e Arcanos Maiores',
     subtitle: 'Orientação espiritual profunda com os 22 Arcanos Maiores e 56 Arcanos Menores para amor, finanças e destino.',
     history: 'O Tarot nasceu nas cortes do norte da Itália, no século XV, e ganhou o uso oracular na França do século XVIII. São 78 cartas: 22 arcanos maiores, que contam os grandes passos da vida, e 56 menores, que falam do dia a dia.',

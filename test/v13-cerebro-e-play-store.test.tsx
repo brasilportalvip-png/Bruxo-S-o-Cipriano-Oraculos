@@ -8,6 +8,7 @@ import request from 'supertest';
 import { app } from '../server';
 import { gerarPaginasPublicas, gerarSitemaps, montarHtmlDaPagina } from '../src/seo/paginasPublicas';
 import { getDailyBlogPosts } from '../src/data/blogData';
+import { CONSULTORES_NA_TELA } from '../src/data/mockData';
 import { LEGAL_DOCS } from '../src/data/legalDocs';
 import { parseRouteLocation, resolveNavigationTarget } from '../src/routing/routes';
 import { escolherTurno, lerJogoGuardado } from '../serverlib/livro/turno';
@@ -68,6 +69,21 @@ describe('V13 — Páginas para a Play Store', () => {
     for (const [, url] of fonte('public/sw.js').matchAll(/^ {2}'(\/[^']+\.[a-z]+)',$/gm)) {
       if (url !== '/index.html') expect(fs.existsSync(publico(url)), url).toBe(true);
     }
+  });
+});
+
+describe('V13 — Nada inventado', () => {
+  it('nenhum oraculista nasce com nota, contagem, anos de prática ou comentário', () => {
+    for (const c of CONSULTORES_NA_TELA) {
+      expect([c.rating, c.totalReviews, c.totalConsultations, c.experienceYears, c.reviews.length], c.id).toEqual([0, 0, 0, 0, 0]);
+      expect(c.bio, c.id).not.toMatch(/\d+ anos/);
+      if (!c.isAI) expect(c.status, c.id).toBe('offline');
+    }
+  });
+
+  it('as páginas não trazem ficha de pessoa nem avaliação falsa para o Google', () => {
+    const dados = JSON.stringify(gerarPaginasPublicas());
+    expect(dados).not.toMatch(/"@type":"Person"|aggregateRating|Consulente Verificado|atendimento automático|oraculistas ao vivo/i);
   });
 });
 

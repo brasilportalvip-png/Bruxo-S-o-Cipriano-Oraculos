@@ -154,7 +154,7 @@ Para uma leitura com os seus dados, conheça o [oráculo do baralho cigano](/ora
     relatedKeywords: ['36 cartas do baralho cigano', 'baralho cigano lenormand', 'carta do coração baralho cigano', 'baralho cigano amor'],
     seoTitle: 'Significado das Cartas do Baralho Cigano (36 Cartas)',
     seoDescription:
-      'Significado das cartas do baralho cigano: as 36 cartas do Lenormand explicadas no amor, trabalho e dinheiro. Consulte uma cartomante ao vivo agora.',
+      'Significado das cartas do baralho cigano: as 36 cartas do Lenormand explicadas no amor, trabalho e dinheiro. Faça a sua consulta agora.',
     internalLinks: ['/oraculos/baralho-cigano', '/especialistas'],
   },
   {
@@ -227,7 +227,7 @@ Para uma leitura com os seus dados, conheça o [oráculo do tarot](/oraculos/tar
     relatedKeywords: ['tarot ele vai voltar', 'meu ex vai voltar', 'tarot do amor reconciliação', 'ele ainda me ama tarot'],
     seoTitle: 'Ele Vai Voltar? O Que o Tarot do Amor Revela',
     seoDescription:
-      'Ele vai voltar? Descubra o que o tarot do amor revela sobre reconciliação, as cartas que indicam volta e como saber. Consulte ao vivo com sigilo total.',
+      'Ele vai voltar? Descubra o que o tarot do amor revela sobre reconciliação, as cartas que indicam volta e como saber. Consulte com sigilo total.',
     internalLinks: ['/oraculos/tarot', '/especialistas'],
   },
   {
@@ -368,7 +368,7 @@ Para uma leitura com os seus dados, conheça o [oráculo da numerologia](/oracul
     relatedKeywords: ['como calcular numerologia do nome', 'tabela pitagórica', 'número de expressão', 'numerologia grátis'],
     seoTitle: 'Numerologia do Nome: Como Calcular Passo a Passo',
     seoDescription:
-      'Numerologia do nome passo a passo: a tabela pitagórica, como calcular seu número de expressão e o que ele revela. Peça seu mapa completo ao vivo.',
+      'Numerologia do nome passo a passo: a tabela pitagórica, como calcular seu número de expressão e o que ele revela. Peça o seu mapa completo.',
     internalLinks: ['/oraculos/numerologia', '/oraculos/astrologia', '/especialistas'],
   },
   {
@@ -445,7 +445,7 @@ Para uma leitura com os seus dados, conheça o [oráculo do tarot](/oraculos/tar
     relatedKeywords: ['tarot emprego', 'tarot entrevista de emprego', 'vou passar na entrevista', 'tarot trabalho'],
     seoTitle: 'Vou Conseguir o Emprego? Tarot para Entrevista',
     seoDescription:
-      'Vou conseguir o emprego? Veja como o tarot lê a entrevista, quem decide a vaga e a energia do dia. Faça sua pergunta e consulte ao vivo agora mesmo.',
+      'Vou conseguir o emprego? Veja como o tarot lê a entrevista, quem decide a vaga e a energia do dia. Faça sua pergunta e consulte agora mesmo.',
     internalLinks: ['/oraculos/tarot', '/oraculos/numerologia', '/especialistas'],
   },
 ];

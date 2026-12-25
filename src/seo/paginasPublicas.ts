@@ -122,7 +122,7 @@ export function gerarPaginasPublicas(): PaginaPublica[] {
     ogImage: ogPadrao,
     jsonLd: [livroJsonLd(SITE)],
     corpoHtml: `<img src="/brand/logo-bruxo-sao-cipriano.png" alt="Bruxo São Cipriano Oráculos Logo Oficial" width="160" height="160">
-<h1>Bruxo São Cipriano Oráculos: as Cartas do Feiticeiro, o Tarot e os Oráculos ao Vivo</h1>
+<h1>Bruxo São Cipriano Oráculos: as Cartas do Feiticeiro, o Tarot e os Oráculos</h1>
 <p>Hoje santo, outrora feiticeiro. Consulte as <a href="/oraculos/sao-cipriano">cartas de São Cipriano</a>, o Tarot, o Baralho Cigano, os Búzios e os astros com oraculistas da casa, por chat e vídeo.</p>
 <p>${e(SEO_PAGINAS.inicio.descricao)}</p>
 <h2>Oraculistas da casa</h2>
@@ -255,14 +255,13 @@ ${navegacao()}`,
       jsonLd: [
         {
           '@context': 'https://schema.org',
-          '@type': 'Person',
-          name: c.name,
-          jobTitle: c.title,
+          '@type': 'Service',
+          name: `${c.name}: ${c.title}`,
           description: c.bio,
           image: absoluto(c.avatar || '/brand/logo-bruxo-sao-cipriano.png'),
           url: absoluto(caminho),
-          worksFor: { '@type': 'Organization', name: 'Bruxo São Cipriano Oráculos', url: SITE },
-          knowsAbout: oraculos.map((s) => NOMES_ORACULOS[s]),
+          provider: { '@type': 'Organization', name: 'Bruxo São Cipriano Oráculos', url: SITE },
+          serviceType: oraculos.map((s) => NOMES_ORACULOS[s]),
         },
         breadcrumbJsonLd([
           { nome: 'Especialistas', caminho: '/especialistas' },
@@ -344,7 +343,7 @@ ${navegacao()}`,
       ])}
 <article>
 <h1>${e(p.title)}</h1>
-<p><em>Por ${e(p.author)} · ${e(p.date)} · ${e(p.readTime)} de leitura</em></p>
+<p><em>${e(p.date)} · ${e(p.readTime)} de leitura</em></p>
 <img src="${e(p.coverImage)}" alt="${e(p.altText || p.title)}" width="1200" height="630">
 ${markdownParaHtml(p.content)}
 </article>
@@ -367,7 +366,7 @@ ${navegacao()}`,
       nome: 'Como funciona',
       h1: 'Como funciona a consulta espiritual online',
       texto:
-        '<ol><li>Cadastre-se com seu nome completo de solteiro(a) e sua data de nascimento (a hora é opcional): são os seus dados natal, a base de toda leitura.</li><li>Escolha o oraculista e o oráculo que combinam com você.</li><li>Compre um pacote de minutos pelo Mercado Pago (Pix ou cartão).</li><li>Converse ao vivo por chat ou vídeo, com sigilo total. Pergunte sobre você, sobre outra pessoa (sócio, chefe, filho, amor) ou sobre um dia específico (amanhã, daqui 4 dias, sexta-feira).</li></ol><p>Você paga só os minutos usados, e minutos não utilizados podem ser reembolsados em até 7 dias.</p>',
+        '<ol><li>Cadastre-se com seu nome completo de solteiro(a) e sua data de nascimento (a hora é opcional): são os seus dados natal, a base de toda leitura.</li><li>Escolha o oraculista e o oráculo que combinam com você.</li><li>Compre um pacote de minutos pelo Mercado Pago (Pix ou cartão).</li><li>Converse por chat ou vídeo, com sigilo total. Pergunte sobre você, sobre outra pessoa (sócio, chefe, filho, amor) ou sobre um dia específico (amanhã, daqui 4 dias, sexta-feira).</li></ol><p>Você paga só os minutos usados, e minutos não utilizados podem ser reembolsados em até 7 dias.</p>',
     },
     {
       caminho: '/ajuda-e-privacidade',

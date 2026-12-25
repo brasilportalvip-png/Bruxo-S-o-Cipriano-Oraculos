@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Calendar, Clock, User, Tag, Share2, Check, MessageSquare } from 'lucide-react';
+import { ArrowLeft, Calendar, Clock, Tag, Share2, Check, MessageSquare } from 'lucide-react';
 import { INITIAL_BLOG_POSTS } from '../../data/mockData';
 import { SEOHead } from '../SEOHead';
 import { MarkdownContent } from './MarkdownContent';
@@ -127,11 +127,6 @@ export const ArticleDetailPage: React.FC<ArticleDetailPageProps> = ({
         </h1>
 
         <div className="flex items-center gap-4 text-xs text-gray-400 pt-2 border-b border-purple-900/40 pb-4">
-          <span className="flex items-center gap-1.5 text-gray-200">
-            <User className="w-3.5 h-3.5 text-purple-400" />
-            {post.author}
-          </span>
-          <span>•</span>
           <span className="flex items-center gap-1.5">
             <Calendar className="w-3.5 h-3.5" />
             {post.date}

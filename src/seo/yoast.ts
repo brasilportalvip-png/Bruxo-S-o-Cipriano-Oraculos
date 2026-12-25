@@ -17,7 +17,7 @@ export const DESCRICAO_MAX = 156;
 
 const CTAS = [
   'Consulte agora com sigilo total.',
-  'Atendimento ao vivo por chat ou vídeo.',
+  'Consulta por chat, com resposta na hora.',
   'Pague só os minutos usados.',
 ];
 
@@ -94,7 +94,7 @@ export const SEO_PAGINAS: Record<string, SeoPagina> = {
     palavraChave: 'bruxo são cipriano',
     titulo: 'Bruxo São Cipriano: Cartas, Tarot e Oráculos Online',
     descricao:
-      'Bruxo São Cipriano online: as cartas do Grande Livro de São Cipriano, tarot, baralho cigano e búzios com oraculistas ao vivo por chat e vídeo. Consulte já.',
+      'Bruxo São Cipriano online: as cartas do Grande Livro de São Cipriano, tarot, baralho cigano e búzios com resposta na hora. Faça a sua pergunta agora.',
   },
   oraculos: {
     palavraChave: 'oráculos online',
@@ -178,14 +178,14 @@ const BASE_ORACULOS: Record<string, { nome: string; palavraChave: string; titulo
     palavraChave: 'tarot online',
     titulo: 'Tarot Online: Consulta de Tarot com 78 Arcanos',
     descricao:
-      'Tarot online ao vivo com os 78 arcanos para amor, trabalho e dinheiro. Leitura com seus dados natal e a energia do dia. Respostas claras e sigilo total.',
+      'Tarot online com os 78 arcanos para amor, trabalho e dinheiro. Leitura com seus dados natal e a energia do dia. Respostas claras e sigilo total.',
   },
   'baralho-cigano': {
     nome: 'Baralho Cigano',
     palavraChave: 'baralho cigano online',
     titulo: 'Baralho Cigano Online: Consulta Lenormand',
     descricao:
-      'Baralho cigano online com as 36 cartas Lenormand: respostas rápidas e certeiras sobre amor, traição, emprego e dinheiro. Converse ao vivo agora mesmo.',
+      'Baralho cigano online com as 36 cartas Lenormand: respostas rápidas e diretas sobre amor, traição, emprego e dinheiro. Faça a sua pergunta agora.',
   },
   astrologia: {
     nome: 'Astrologia',
@@ -234,14 +234,14 @@ const BASE_ORACULOS: Record<string, { nome: string; palavraChave: string; titulo
     palavraChave: 'oráculo dos cristais',
     titulo: 'Oráculo dos Cristais: Leitura Energética Online',
     descricao:
-      'Oráculo dos cristais online: leitura dos seus campos emocional, mental, material e espiritual, com o cristal certo para o seu momento. Consulte ao vivo.',
+      'Oráculo dos cristais online: leitura dos seus campos emocional, mental, material e espiritual, com o cristal certo para o seu momento. Consulte agora.',
   },
   'mesa-radionica': {
     nome: 'Mesa Radiônica',
     palavraChave: 'mesa radiônica online',
     titulo: 'Mesa Radiônica Online: Análise Energética',
     descricao:
-      'Mesa radiônica online: análise dos sete campos energéticos, bloqueios e prioridades com orientação prática para destravar sua vida. Atendimento ao vivo.',
+      'Mesa radiônica online: análise dos sete campos energéticos, bloqueios e prioridades com orientação prática para destravar sua vida. Consulte agora.',
   },
   'sao-cipriano': {
     nome: 'Oráculo de São Cipriano',

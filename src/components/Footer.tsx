@@ -45,7 +45,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               </span>
             </div>
             <p className="text-xs text-gray-400 leading-relaxed">
-              A casa do Bruxo São Cipriano: as cartas do Grande Livro do feiticeiro, Tarot, Baralho Cigano, Astrologia e Búzios, com oraculistas ao vivo, sigilo e respeito à fé de cada um.
+              A casa do Bruxo São Cipriano: as cartas do Grande Livro do feiticeiro, Tarot, Baralho Cigano, Astrologia e Búzios, com sigilo e respeito à fé de cada um.
             </p>
             <div className="pt-1">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/5 border border-white/10 text-[11px] font-mono text-amber-300 rounded-full">
