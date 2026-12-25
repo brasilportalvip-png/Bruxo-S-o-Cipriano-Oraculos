@@ -4154,6 +4154,7 @@ app.post(
           consultant = consultantDocument.data() as (typeof INITIAL_CONSULTANTS)[number];
         }
       }
+      if (!consultant && !adminDb) consultant = consultantProfilesDb[consultantId] as unknown as (typeof INITIAL_CONSULTANTS)[number] | undefined;
 
       if (!consultant) {
         return res.status(404).json({
@@ -4168,11 +4169,6 @@ app.post(
       }
 
       const requiresProfessionalAcceptance = consultant.isAI !== true;
-      // Vale o que o profissional marcou no painel dele, não o que está escrito no catálogo
-      if (requiresProfessionalAcceptance && adminDb) {
-        const perfil = (await adminDb.collection('consultantProfiles').doc(consultantId).get()).data();
-        consultant = { ...consultant, status: perfil?.status || 'offline' };
-      }
       if (requiresProfessionalAcceptance && consultant.status !== 'online') {
         return res.status(409).json({
           success: false,

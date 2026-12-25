@@ -22,6 +22,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useConsultation } from '../context/ConsultationContext';
+import { ehOraculistaDaCasa } from '../data/virtualProfiles';
 import { useAuth } from '../context/AuthContext';
 import { ORACLE_CATEGORIES } from '../data/oracleConfig';
 import { auth } from '../firebase';
@@ -195,9 +196,7 @@ const [endConsultationError, setEndConsultationError] =
 
   if (!activeSession) return null;
 
-  const isVirtual =
-    activeSession.consultantId.startsWith('ai_') ||
-    activeSession.consultantId.startsWith('c_ai_');
+  const isVirtual = ehOraculistaDaCasa(activeSession.consultantId);
 
   const oracleInfo = ORACLE_CATEGORIES[activeSession.oracleType];
 

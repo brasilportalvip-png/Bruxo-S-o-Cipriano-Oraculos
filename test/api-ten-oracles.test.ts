@@ -43,7 +43,7 @@ describe('BATERIA PARAMETRIZADA: 10 TESTES REAIS DA API (POST /api/ai/oracle-int
   };
 
   // CASO 1: Tarot (Humano: c1 - Rosália de Évora)
-  it('1. [TAROT] Deve processar consulta real com consultor humano c1 (Rosália de Évora) e builder de Tarot', async () => {
+  it('1. [TAROT] Deve processar consulta real com oraculista c1 (Rosália de Évora) e builder de Tarot', async () => {
     const res = await request(app)
       .post('/api/ai/oracle-interpretation')
       .set('x-user-id', 'usr-client-1')
@@ -61,7 +61,7 @@ describe('BATERIA PARAMETRIZADA: 10 TESTES REAIS DA API (POST /api/ai/oracle-int
     expect(res.body.data.consultant).toEqual({
       id: 'c1',
       name: 'Rosália de Évora',
-      kind: 'human',
+      kind: 'virtual',
     });
     expect(res.body.data.interpretation).toContain('Leitura Oracular Real');
 
@@ -103,7 +103,7 @@ describe('BATERIA PARAMETRIZADA: 10 TESTES REAIS DA API (POST /api/ai/oracle-int
   });
 
   // CASO 3: Astrologia (Humano: c2 - Mestre Joaquim dos Astros)
-  it('3. [ASTROLOGIA] Deve processar consulta real com consultor humano c2 (Mestre Joaquim dos Astros) e builder de Astrologia', async () => {
+  it('3. [ASTROLOGIA] Deve processar consulta real com oraculista c2 (Mestre Joaquim dos Astros) e builder de Astrologia', async () => {
     const res = await request(app)
       .post('/api/ai/oracle-interpretation')
       .set('x-user-id', 'usr-client-1')
@@ -120,7 +120,7 @@ describe('BATERIA PARAMETRIZADA: 10 TESTES REAIS DA API (POST /api/ai/oracle-int
     expect(res.body.data.consultant).toEqual({
       id: 'c2',
       name: 'Mestre Joaquim dos Astros',
-      kind: 'human',
+      kind: 'virtual',
     });
 
     expect(mockGenerateContent).toHaveBeenCalledTimes(1);
@@ -157,7 +157,7 @@ describe('BATERIA PARAMETRIZADA: 10 TESTES REAIS DA API (POST /api/ai/oracle-int
   });
 
   // CASO 5: Búzios (Humano: c3 - Mãe Josefa da Ventania)
-  it('5. [BUZIOS] Deve processar consulta real com consultora humana c3 (Mãe Josefa da Ventania) e builder de Búzios', async () => {
+  it('5. [BUZIOS] Deve processar consulta real com oraculista c3 (Mãe Josefa da Ventania) e builder de Búzios', async () => {
     const res = await request(app)
       .post('/api/ai/oracle-interpretation')
       .set('x-user-id', 'usr-client-1')
@@ -174,7 +174,7 @@ describe('BATERIA PARAMETRIZADA: 10 TESTES REAIS DA API (POST /api/ai/oracle-int
     expect(res.body.data.consultant).toEqual({
       id: 'c3',
       name: 'Mãe Josefa da Ventania',
-      kind: 'human',
+      kind: 'virtual',
     });
 
     expect(mockGenerateContent).toHaveBeenCalledTimes(1);
@@ -211,7 +211,7 @@ describe('BATERIA PARAMETRIZADA: 10 TESTES REAIS DA API (POST /api/ai/oracle-int
   });
 
   // CASO 7: Runas (Humano: c5 - Sábio Afonso do Norte)
-  it('7. [RUNAS] Deve processar consulta real com consultor humano c5 (Sábio Afonso do Norte) e builder de Runas Nórdicas', async () => {
+  it('7. [RUNAS] Deve processar consulta real com oraculista c5 (Sábio Afonso do Norte) e builder de Runas Nórdicas', async () => {
     const res = await request(app)
       .post('/api/ai/oracle-interpretation')
       .set('x-user-id', 'usr-client-1')
@@ -229,7 +229,7 @@ describe('BATERIA PARAMETRIZADA: 10 TESTES REAIS DA API (POST /api/ai/oracle-int
     expect(res.body.data.consultant).toEqual({
       id: 'c5',
       name: 'Sábio Afonso do Norte',
-      kind: 'human',
+      kind: 'virtual',
     });
 
     expect(mockGenerateContent).toHaveBeenCalledTimes(1);
@@ -267,7 +267,7 @@ describe('BATERIA PARAMETRIZADA: 10 TESTES REAIS DA API (POST /api/ai/oracle-int
   });
 
   // CASO 9: Cristais (Humano: c4 - Justina das Sete Velas)
-  it('9. [CRISTAIS] Deve processar consulta real com consultora humana c4 (Teresa de Castela) e builder de Litoterapia / Cristais', async () => {
+  it('9. [CRISTAIS] Deve processar consulta real com oraculista c4 (Teresa de Castela) e builder de Litoterapia / Cristais', async () => {
     const res = await request(app)
       .post('/api/ai/oracle-interpretation')
       .set('x-user-id', 'usr-client-1')
@@ -285,7 +285,7 @@ describe('BATERIA PARAMETRIZADA: 10 TESTES REAIS DA API (POST /api/ai/oracle-int
     expect(res.body.data.consultant).toEqual({
       id: 'c4',
       name: 'Teresa de Castela',
-      kind: 'human',
+      kind: 'virtual',
     });
 
     expect(mockGenerateContent).toHaveBeenCalledTimes(1);

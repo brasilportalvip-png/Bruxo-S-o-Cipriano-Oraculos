@@ -5,10 +5,12 @@ import path from 'path';
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import request from 'supertest';
-import { app } from '../server';
+import { app, consultationSessionsDb, usersDb } from '../server';
+import { VOZES_ATENDENTES } from '../src/data/attendantVoices';
+import { ehOraculistaDaCasa } from '../src/data/virtualProfiles';
 import { gerarPaginasPublicas, gerarSitemaps, montarHtmlDaPagina } from '../src/seo/paginasPublicas';
 import { getDailyBlogPosts } from '../src/data/blogData';
-import { CONSULTORES_NA_TELA } from '../src/data/mockData';
+import { INITIAL_CONSULTANTS } from '../src/data/mockData';
 import { LEGAL_DOCS } from '../src/data/legalDocs';
 import { parseRouteLocation, resolveNavigationTarget } from '../src/routing/routes';
 import { escolherTurno, lerJogoGuardado } from '../serverlib/livro/turno';
@@ -74,10 +76,26 @@ describe('V13 — Páginas para a Play Store', () => {
 
 describe('V13 — Nada inventado', () => {
   it('nenhum oraculista nasce com nota, contagem, anos de prática ou comentário', () => {
-    for (const c of CONSULTORES_NA_TELA) {
+    for (const c of INITIAL_CONSULTANTS) {
       expect([c.rating, c.totalReviews, c.totalConsultations, c.experienceYears, c.reviews.length], c.id).toEqual([0, 0, 0, 0, 0]);
       expect(c.bio, c.id).not.toMatch(/\d+ anos/);
-      if (!c.isAI) expect(c.status, c.id).toBe('offline');
+    }
+  });
+
+  it('os 27 oraculistas da casa respondem na hora, cada um com voz própria', async () => {
+    expect(INITIAL_CONSULTANTS).toHaveLength(27);
+    for (const c of INITIAL_CONSULTANTS) {
+      expect([c.isAI, c.status, ehOraculistaDaCasa(c.id)], c.id).toEqual([true, 'online', true]);
+      expect(VOZES_ATENDENTES[c.id], c.id).toBeDefined();
+    }
+    expect(ehOraculistaDaCasa('human_123')).toBe(false);
+    for (const id of ['c1', 'c2', 'c3', 'c4', 'c5', 'c6']) {
+      const oracleType = INITIAL_CONSULTANTS.find((c) => c.id === id)!.specialties[0];
+      const consultationId = `casa-${id}`;
+      const inicio = await request(app).post('/api/finance/start-consultation').set('x-user-id', 'usr-client-1').send({ consultationId, consultantId: id, oracleType, mode: 'chat' });
+      expect(inicio.body.data?.status, id).toBe('active');
+      delete consultationSessionsDb[`usr-client-1:${consultationId}`];
+      delete usersDb['usr-client-1'].activeConsultationId;
     }
   });
 

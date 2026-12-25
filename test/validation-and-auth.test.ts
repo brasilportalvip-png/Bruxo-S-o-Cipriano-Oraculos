@@ -176,10 +176,10 @@ describe('TESTES DE VALIDAÇÃO, AUTENTICAÇÃO E SINCRONIZAÇÃO (COMPLEMENTO C
     const collisions = humanIds.filter((id) => virtualIds.includes(id));
     expect(collisions).toHaveLength(0);
 
-    // Resolução de humano por ID exato
+    // Resolução de oraculista da casa por ID exato
     const humanResult = verifyConsultantOracleAuthorization('c1', 'tarot');
     expect(humanResult.authorized).toBe(true);
-    expect(humanResult.consultantKind).toBe('human');
+    expect(humanResult.consultantKind).toBe('virtual');
     expect(humanResult.resolvedConsultantId).toBe('c1');
 
     // Resolução de virtual por ID exato
