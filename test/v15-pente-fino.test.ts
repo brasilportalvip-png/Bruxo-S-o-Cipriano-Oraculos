@@ -6,6 +6,7 @@ import { leituraInteira, pecasQueFaltam } from '../serverlib/livro/inteira';
 import { horaDoCadastro } from '../serverlib/livro/consulta';
 import { resumoDoPainel } from '../serverlib/services/resumoDoPainel';
 import { ASTROS, longitude } from '../src/oraculos/efemerides';
+import { fimDaConta } from '../src/data/tempoDaConsulta';
 import { dec } from '../src/utils/numeros';
 
 const pecas = [
@@ -72,6 +73,7 @@ describe('A consulta termina quando o saldo termina', () => {
     // o aparelho dormiu e só encerrou uma hora depois
     const s = consultationSessionsDb['usr-client-1:fim-1'];
     s.startedAt = new Date(Date.parse(startedAt) - 3_600_000).toISOString();
+    s.ultimaConversaEm = new Date().toISOString();
     s.autoEndsAt = new Date(Date.parse(autoEndsAt) - 3_600_000).toISOString();
     const fim = await request(app).post('/api/finance/debit-consultation').set('x-user-id', 'usr-client-1')
       .send({ consultantId: at.id, consultationId: 'fim-1' });
@@ -79,6 +81,33 @@ describe('A consulta termina quando o saldo termina', () => {
     expect(fim.body.data.durationMinutes).toBe(Math.floor((3 * at.pricePerMinute + 1) / pricePerMinute + 1e-9));
     expect(fim.body.data.cappedByBalance).toBe(false);
     expect(fim.body.data.balanceAfter).toBeGreaterThan(0);
+  });
+});
+
+describe('A consulta para sozinha depois de 5 minutos sem mensagem', () => {
+  const agora = Date.parse('2026-12-25T15:00:00Z');
+  const ha = (min: number) => new Date(agora - min * 60_000).toISOString();
+  it('conta só até 5 minutos depois da última mensagem', () => {
+    expect(fimDaConta({ startedAt: ha(60), ultimaConversaEm: ha(50) }, true, agora)).toBe(agora - 45 * 60_000);
+    expect(fimDaConta({ startedAt: ha(60) }, true, agora)).toBe(agora - 55 * 60_000);
+    expect(fimDaConta({ startedAt: ha(60), ultimaConversaEm: ha(1) }, true, agora)).toBe(agora);
+    expect(fimDaConta({ startedAt: ha(60), ultimaConversaEm: ha(50), autoEndsAt: ha(48) }, true, agora)).toBe(agora - 48 * 60_000);
+    // profissional cadastrado: só vale o fim do saldo
+    expect(fimDaConta({ startedAt: ha(60) }, false, agora)).toBe(agora);
+  });
+  it('quem fechou o site e voltou no dia seguinte paga só o que usou', async () => {
+    const at = VIRTUAL_PROFILES[0];
+    usersDb['usr-client-1'].balance = 100;
+    await request(app).post('/api/finance/start-consultation').set('x-user-id', 'usr-client-1')
+      .send({ consultationId: 'silencio-1', consultantId: at.id, oracleType: at.authorizedOracles[0], mode: 'chat' });
+    const s = consultationSessionsDb['usr-client-1:silencio-1'];
+    s.startedAt = new Date(Date.now() - 86_400_000).toISOString();
+    s.ultimaConversaEm = new Date(Date.now() - 86_400_000 + 3 * 60_000).toISOString();
+    s.autoEndsAt = new Date(Date.now() - 86_400_000 + 20 * 60_000).toISOString();
+    const fim = await request(app).post('/api/finance/debit-consultation').set('x-user-id', 'usr-client-1').send({ consultantId: at.id, consultationId: 'silencio-1' });
+    expect(fim.body.data.durationMinutes).toBe(8);
+    expect(fim.body.data.debitMinutes).toBeCloseTo(8 * fim.body.data.pricePerMinute, 2);
+    delete consultationSessionsDb['usr-client-1:silencio-1'];
   });
 });
 

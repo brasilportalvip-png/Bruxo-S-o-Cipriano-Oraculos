@@ -1,6 +1,7 @@
 import express, { Request, Response, NextFunction } from 'express';
 import path from 'path';
 import fs from 'fs';
+import { SEM_MENSAGEM_MS, fimDaConta } from './src/data/tempoDaConsulta.js';
 import { resumoDoPainel } from './serverlib/services/resumoDoPainel.js';
 import { fileURLToPath } from 'url';
 import {
@@ -54,7 +55,7 @@ import {
   updateDistributedIpRule,
   listDistributedIpRules,
 } from './server/security/securityStore.js';
-import { VIRTUAL_PROFILES } from './src/data/virtualProfiles.js';
+import { VIRTUAL_PROFILES, ehOraculistaDaCasa } from './src/data/virtualProfiles.js';
 import { INITIAL_CONSULTANTS } from './src/data/mockData.js';
 import { ConsultationIntent, OracleResponseValidation } from './src/types.js';
 import {
@@ -3796,10 +3797,16 @@ app.post('/api/admin/consultants/:id/payouts', ...requireAdmin, async (req: Auth
 const fimDoSaldo = (inicio: string, saldo: number, porMinuto: number): string =>
   new Date(Date.parse(inicio) + Math.max(1, Math.floor(saldo / (porMinuto || 1) + 1e-9)) * 60_000).toISOString();
 
-/** A conta para no fim do saldo, mesmo que o encerramento chegue depois. */
-const fimDaConta = (autoEndsAt: unknown): number => {
-  const limite = Date.parse(String(autoEndsAt || ''));
-  return Number.isFinite(limite) ? Math.min(Date.now(), limite) : Date.now();
+/** Cada mensagem recomeça os 5 minutos da consulta aberta. */
+const marcarConversa = async (userId: string) => {
+  if (!adminDb) return;
+  try {
+    const pessoa = adminDb.collection('users').doc(userId);
+    const aberta = String((await pessoa.get()).data()?.activeConsultationId || '').trim();
+    if (aberta) await pessoa.collection('consultationSessions').doc(aberta).update({ ultimaConversaEm: new Date().toISOString() });
+  } catch (error) {
+    console.warn('[Bruxo São Cipriano Oráculos] Hora da última mensagem não gravada:', error);
+  }
 };
 
 interface ServerConsultationSession {
@@ -4991,7 +4998,7 @@ app.post(
             1,
             Math.ceil(
               (
-                fimDaConta(serverSession.autoEndsAt) -
+                fimDaConta(serverSession, ehOraculistaDaCasa(consultantId)) -
                 startedAtMilliseconds
               ) /
                 60000,
@@ -5368,7 +5375,7 @@ app.post(
                 1,
                 Math.ceil(
                   (
-                    fimDaConta(sessionData.autoEndsAt) -
+                    fimDaConta(sessionData, ehOraculistaDaCasa(consultantId)) -
                     startedAtMilliseconds
                   ) /
                     60000,
@@ -6647,6 +6654,7 @@ INSTRUÇÕES DE INTERPRETAÇÃO:
 
       // Usage is only accounted after successful response
       userDailyAiUsage[userId].count++;
+      await marcarConversa(userId);
 
       auditLogs.unshift({
         id: `log-${Date.now()}`,
@@ -6853,6 +6861,13 @@ app.post('/api/ai/virtual-attendant-chat', requireAuth, async (req: Authenticate
         return res.status(403).json({
           success: false,
           error: { code: 'BALANCE_FINISHED', message: 'O seu saldo de minutos terminou. Recarregue para continuar a consulta.' },
+        });
+      }
+      // Folga de 90 s: na tela, a resposta ainda leva um tempo sendo escrita
+      if (Date.now() > Date.parse(String(sessao.ultimaConversaEm || sessao.startedAt || '')) + SEM_MENSAGEM_MS + 90_000) {
+        return res.status(403).json({
+          success: false,
+          error: { code: 'CONSULTATION_IDLE', message: 'Esta consulta parou depois de 5 minutos sem mensagem. Abra uma nova consulta para continuar.' },
         });
       }
       await pessoa.collection('consultationSessions').doc(aberta).update({ ultimaConversaEm: new Date().toISOString() });
@@ -7072,6 +7087,8 @@ auditLogs.unshift({
   status:
     'SUCCESS',
 });
+
+await marcarConversa(userId);
 
 const responseChunks =
   splitIntoNaturalResponseChunks(

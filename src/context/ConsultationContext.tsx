@@ -11,6 +11,7 @@ import { dec } from '../utils/numeros';
 import { useAuth } from './AuthContext';
 import { INITIAL_CONSULTANTS } from '../data/mockData';
 import { auth } from '../firebase';
+import { SEM_MENSAGEM_MS } from '../data/tempoDaConsulta';
 import { VIRTUAL_PROFILES, ehOraculistaDaCasa } from '../data/virtualProfiles';
 import { montarBoasVindas } from '../utils/timeGreeting';
 
@@ -45,6 +46,7 @@ interface ConsultationContextType {
   message?: string;
 }>;
   addTransaction: (tx: FinancialTransaction) => void;
+  marcarConversa: () => void;
   sairDaSala: (recarregar?: boolean) => void;
   updateConsultantStatus: (consultantId: string, status: 'online' | 'busy' | 'offline') => void;
   updateConsultantPrice: (consultantId: string, newPrice: number) => void;
@@ -145,6 +147,7 @@ export const ConsultationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           ? startedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
           : new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
         inicioMs: Date.now() - durationSeconds * 1000,
+        ultimaConversaMs: (Date.parse(String(session.ultimaConversaEm || session.startedAt || '')) || Date.now() - atraso) + atraso,
         durationSeconds,
         pricePerMinute: Number(session.pricePerMinute || consultant?.pricePerMinute || 0),
         totalCost: 0,
@@ -535,27 +538,36 @@ const isAutoEndInProgressRef = useRef(false);
   ]);
 
   useEffect(() => {
-    if (!activeSession?.autoEndsAt || activeSession.status !== 'active') return;
+    if (activeSession?.status !== 'active') return;
+    const fimSaldo = Date.parse(activeSession.autoEndsAt || '') || Infinity;
+    const fimSilencio = ehOraculistaDaCasa(activeSession.consultantId)
+      ? (activeSession.ultimaConversaMs || Date.now()) + SEM_MENSAGEM_MS
+      : Infinity;
+    const limite = Math.min(fimSaldo, fimSilencio);
+    if (limite === Infinity) return;
     let timeout = 0;
     const acabou = () => {
       if (isAutoEndInProgressRef.current) return;
       // Resposta no meio do caminho: a pessoa já pagou por ela, então ela chega inteira antes de fechar
-      if (isAutoReplyInProgressRef.current && Date.now() - Date.parse(activeSession.autoEndsAt!) < 120_000) {
+      if (isAutoReplyInProgressRef.current && Date.now() - limite < 120_000) {
         timeout = window.setTimeout(acabou, 1000);
         return;
       }
       isAutoEndInProgressRef.current = true;
-      void endConsultation(undefined, undefined, true).then((fim) => {
+      void endConsultation(undefined, undefined, fimSilencio < fimSaldo ? 'silencio' : 'saldo').then((fim) => {
         if (!fim.success) timeout = window.setTimeout(acabou, 5000);
       }).finally(() => { isAutoEndInProgressRef.current = false; });
     };
-    timeout = window.setTimeout(acabou, Math.max(0, Date.parse(activeSession.autoEndsAt) - Date.now()));
+    timeout = window.setTimeout(acabou, Math.max(0, limite - Date.now()));
     return () => window.clearTimeout(timeout);
-  }, [activeSession?.id, activeSession?.status, activeSession?.autoEndsAt]);
+  }, [activeSession?.id, activeSession?.status, activeSession?.autoEndsAt, activeSession?.ultimaConversaMs]);
 
   // Simulated automated or Gemini AI responses from the Consultant during chat
   
 
+
+/** Cada mensagem, enviada ou recebida, recomeça os 5 minutos. */
+const marcarConversa = () => setActiveSession((atual) => (atual?.status === 'active' ? { ...atual, ultimaConversaMs: Date.now() } : atual));
 
 const handleAutoReply = async (
   userMsg: string,
@@ -988,6 +1000,7 @@ window.clearInterval(
 
 isAutoReplyInProgressRef.current =
   false;
+marcarConversa();
 
 return;
 }
@@ -995,6 +1008,7 @@ return;
 
     } catch (err) {
       isAutoReplyInProgressRef.current = false;
+      marcarConversa();
       console.warn('Erro na resposta do atendente virtual:', err);
       tirarEspera();
       // A pessoa nunca fica sem retorno: vê o motivo e pode mandar de novo.
@@ -1179,6 +1193,7 @@ timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-
     },
   ),
       inicioMs: Date.now(),
+      ultimaConversaMs: Date.now(),
       autoEndsAt: serverAutoEndsAt,
       durationSeconds: 0,
       pricePerMinute:
@@ -1301,6 +1316,7 @@ const sendMessage = (text: string): boolean => {
     },
   );
 
+  marcarConversa();
   handleAutoReply(
     cleanText,
   );
@@ -1359,7 +1375,7 @@ const sendMessage = (text: string): boolean => {
 const endConsultation = async (
   rating?: number,
   reviewText?: string,
-  fimDoSaldo = false,
+  terminouPor?: 'saldo' | 'silencio',
 ): Promise<{
   success: boolean;
   message?: string;
@@ -1753,13 +1769,15 @@ const endConsultation = async (
         ),
     );
 
-    if (fimDoSaldo) {
+    if (terminouPor) {
       // A sala fica aberta para a pessoa ler tudo com calma; já não gasta nada
       setActiveSession((atual) => (atual && atual.id === sessionToFinish.id
         ? { ...completedSession, messages: [...atual.messages, {
             id: `fim_${Date.now()}`, senderId: 'system', senderName: 'Bruxo São Cipriano Oráculos', isSystem: true,
             timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-            text: 'O seu saldo de minutos terminou e a consulta foi encerrada. Leia tudo com calma: nada mais está sendo gasto.',
+            text: terminouPor === 'silencio'
+              ? 'A consulta parou sozinha depois de 5 minutos sem mensagem, para não gastar o seu saldo. Leia tudo com calma: nada mais está sendo gasto.'
+              : 'O seu saldo de minutos terminou e a consulta foi encerrada. Leia tudo com calma: nada mais está sendo gasto.',
           }] }
         : atual));
       return { success: true };
@@ -1842,6 +1860,7 @@ const endConsultation = async (
         drawOracleCard,
         endConsultation,
         addTransaction,
+        marcarConversa,
         sairDaSala,
         updateConsultantStatus,
         updateConsultantPrice,

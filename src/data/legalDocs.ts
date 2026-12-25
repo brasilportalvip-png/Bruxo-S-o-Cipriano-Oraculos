@@ -43,7 +43,7 @@ export const LEGAL_DOCS: Record<LegalDocType, {
         title: '4. Minutos, preços e pagamento',
         content: [
           'As consultas usam minutos pré-pagos. O preço de cada pacote aparece antes da compra, e o consumo por minuto de cada oraculista aparece no perfil dele.',
-          'O tempo começa a contar quando a consulta é iniciada e para quando ela é encerrada por você, pelo profissional ou pelo fim do saldo.',
+          'O tempo começa a contar quando a consulta é iniciada e para quando ela é encerrada por você, pelo profissional ou pelo fim do saldo. Com os oraculistas da casa, ela também para sozinha depois de 5 minutos sem mensagem.',
           'Os pagamentos são processados pelo Mercado Pago. Não recebemos nem guardamos o número do seu cartão.',
           'Cupons e bônus valem uma vez por pessoa e não podem ser trocados por dinheiro.',
         ],
