@@ -72,15 +72,6 @@ export const AdminDashboard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'overview' | 'cerebro' | 'chamados' | 'workforce' | 'accounts' | 'consultationAudit' | 'securityCenter' | 'productionCommittee' | 'aiCentral' | 'securityLogs' | 'coupons'>('workforce');
   const platformFee = '30';
 
-  // AI Feature Toggles
-  const [aiToggles, setAiToggles] = useState({
-    interpretation: true,
-    blogSeo: true,
-    moderation: true,
-    supportAssistant: true,
-    adminReports: true,
-  });
-
   // AI Executive Report State
   const [reportLoading, setReportLoading] = useState(false);
   const [aiReportText, setAiReportText] = useState<string | null>(null);
@@ -680,7 +671,7 @@ export const AdminDashboard: React.FC = () => {
                   Módulo de Inteligência Artificial (Gemini 3.6 Flash)
                 </h2>
                 <p className="text-xs text-gray-400 font-light">
-                  Controle central de ativação dos serviços da IA no backend para SEO, moderação, relatório e consulta.
+                  Relatório executivo com os números do site.
                 </p>
               </div>
 
@@ -701,84 +692,6 @@ export const AdminDashboard: React.FC = () => {
                   </>
                 )}
               </button>
-            </div>
-
-            {/* AI Switches Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-4 border-t border-white/10">
-              <div className="p-4 bg-white/5 border border-white/10 rounded-xl space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-white">1. Interpretação Oracular por IA</span>
-                  <input
-                    type="checkbox"
-                    checked={aiToggles.interpretation}
-                    onChange={(e) => setAiToggles({ ...aiToggles, interpretation: e.target.checked })}
-                    className="w-4 h-4 accent-[#d4af37] cursor-pointer"
-                  />
-                </div>
-                <p className="text-[11px] text-gray-400 leading-relaxed">
-                  Auxilia o oraculista durante o atendimento no chat com interpretações espirituais automáticas.
-                </p>
-              </div>
-
-              <div className="p-4 bg-white/5 border border-white/10 rounded-xl space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-white">2. Gerador de Blog & Otimizador SEO</span>
-                  <input
-                    type="checkbox"
-                    checked={aiToggles.blogSeo}
-                    onChange={(e) => setAiToggles({ ...aiToggles, blogSeo: e.target.checked })}
-                    className="w-4 h-4 accent-[#d4af37] cursor-pointer"
-                  />
-                </div>
-                <p className="text-[11px] text-gray-400 leading-relaxed">
-                  Gera artigos completos com metadados SEO (meta title, description, keywords e Schema.org).
-                </p>
-              </div>
-
-              <div className="p-4 bg-white/5 border border-white/10 rounded-xl space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-white">3. Moderação & Filtro Antispam</span>
-                  <input
-                    type="checkbox"
-                    checked={aiToggles.moderation}
-                    onChange={(e) => setAiToggles({ ...aiToggles, moderation: e.target.checked })}
-                    className="w-4 h-4 accent-[#d4af37] cursor-pointer"
-                  />
-                </div>
-                <p className="text-[11px] text-gray-400 leading-relaxed">
-                  Analisa mensagens das salas de atendimento detectando agressividade, comportamentos abusivos e spam.
-                </p>
-              </div>
-
-              <div className="p-4 bg-white/5 border border-white/10 rounded-xl space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-white">4. Respostas Rápidas de Suporte</span>
-                  <input
-                    type="checkbox"
-                    checked={aiToggles.supportAssistant}
-                    onChange={(e) => setAiToggles({ ...aiToggles, supportAssistant: e.target.checked })}
-                    className="w-4 h-4 accent-[#d4af37] cursor-pointer"
-                  />
-                </div>
-                <p className="text-[11px] text-gray-400 leading-relaxed">
-                  Assistente virtual para responder dúvidas frequentes sobre cobrança por minuto e saldo Mercado Pago.
-                </p>
-              </div>
-
-              <div className="p-4 bg-white/5 border border-white/10 rounded-xl space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-white">5. Análise Executiva e Insights</span>
-                  <input
-                    type="checkbox"
-                    checked={aiToggles.adminReports}
-                    onChange={(e) => setAiToggles({ ...aiToggles, adminReports: e.target.checked })}
-                    className="w-4 h-4 accent-[#d4af37] cursor-pointer"
-                  />
-                </div>
-                <p className="text-[11px] text-gray-400 leading-relaxed">
-                  Processa relatórios estratégicos de faturamento, retenção de usuários e sugestões de cupons.
-                </p>
-              </div>
             </div>
           </div>
 
