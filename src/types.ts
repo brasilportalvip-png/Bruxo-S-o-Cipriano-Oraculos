@@ -137,6 +137,8 @@ export interface ConsultationSession {
   autoEndsAt?: string;
   /** Início no relógio deste aparelho: o tempo não atrasa com a tela apagada. */
   inicioMs?: number;
+  /** Última mensagem, no relógio deste aparelho. */
+  ultimaConversaMs?: number;
   durationSeconds: number;
 
 // Consumo de minutos registrado quando a consulta começa.

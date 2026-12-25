@@ -31,7 +31,7 @@ import { VideoMeeting } from './VideoMeeting';
 
 export const ConsultationRoom: React.FC = () => {
   const { user } = useAuth();
-  const { activeSession, sendMessage, cancelPendingConsultation, drawOracleCard, endConsultation, sairDaSala } = useConsultation();
+  const { activeSession, sendMessage, cancelPendingConsultation, drawOracleCard, endConsultation, sairDaSala, marcarConversa } = useConsultation();
 
   const [mode, setMode] = useState<'chat' | 'video'>('chat');
   const [inputText, setInputText] = useState('');
@@ -278,6 +278,7 @@ window.location.assign('/');
   const handleAskAiCopilot = async (e: React.FormEvent) => {
     e.preventDefault();
     setAiLoading(true);
+    marcarConversa();
     setAiInterpretation(null);
 
     const firebaseUser = auth.currentUser;
@@ -331,6 +332,7 @@ window.location.assign('/');
 
       if (res.ok && interpretation) {
         setAiInterpretation(interpretation);
+        marcarConversa();
       } else {
         setAiInterpretation(
           data?.error?.message || 'Não foi possível obter resposta no momento.'
