@@ -18,21 +18,31 @@ export interface PessoaDaMesa {
   hora?: string | null;
   lugar?: Lugar | null;
 }
-export interface MesaAberta { texto: string; perguntas: BookQuestion[] }
+/** Uma peça que saiu e os nomes pelos quais a resposta pode chamá-la. */
+export interface Peca { titulo: string; nomes: string[] }
+export interface MesaAberta { texto: string; perguntas: BookQuestion[]; pecas: Peca[] }
 
 const doJogo = (raw: OracleRawResult) => oracleBookQuestions(raw, '');
 /** Seção com o título que começa assim, dentro do capítulo. */
 const secaoDe = (query: string, chapter: RegExp, start: RegExp, take: number): BookQuestion => ({ query, wholeSection: { chapter, start }, take });
 
-/** Odùs do site → lugar na ordem de Ifá. */
-const LUGAR_DO_ODU: Record<string, number> = {
-  EJIOGBE: 0, OYEKU: 1, IWORI: 2, ODI: 3, IROSUN: 4, OWANRIN: 5, OBARA: 6, OKARAN: 7, OGUNDA: 8, OSA: 9,
-  EKAN: 10, OLOGBON: 11, ETURA: 12, IRETE: 13, OSE: 14, OFUN: 15,
-};
-const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
-
 /** Quedas em português, como o livro escreve. */
 const QUEDAS = ['', 'Okanran', 'Ejiokô', 'Etaogundá', 'Irossun', 'Oxé', 'Obará', 'Odi', 'Ejionilé', 'Ossá', 'Ofun', 'Owarin', 'Ejilaxeborá', 'Ejiologbon', 'Iká', 'Obeogundá', 'Aláfia'];
+
+const OUTROS_NOMES: Record<string, string[]> = {
+  'A Sacerdotisa': ['Papisa'], 'A Papisa': ['Sacerdotisa'], 'O Hierofante': ['Papa'], 'O Papa': ['Hierofante'], 'O Eremita': ['Ermitão'], 'O Ermitão': ['Eremita'],
+  'Os Enamorados': ['Namorados', 'Amantes'], 'Os Namorados': ['Enamorados', 'Amantes'], 'A Casa de Deus': ['Torre'], 'A Roda da Fortuna': ['Roda da Fortuna'],
+};
+const NUMEROS: Record<string, string> = { '2': 'Dois', '3': 'Três', '4': 'Quatro', '5': 'Cinco', '6': 'Seis', '7': 'Sete', '8': 'Oito', '9': 'Nove', '10': 'Dez' };
+function outrosNomes(nome: string): string[] {
+  const n = /^(\d+)( de .+)$/.exec(nome);
+  return [
+    ...(OUTROS_NOMES[nome] || []),
+    ...(n ? [`${NUMEROS[n[1]]}${n[2]}`] : []),
+    ...(/^Rainha/.test(nome) ? [nome.replace('Rainha', 'Dama')] : []),
+    ...(/^Dama/.test(nome) ? [nome.replace('Dama', 'Rainha')] : []),
+  ];
+}
 
 function tarot(r: any): MesaAberta {
   const t = r.tarot;
@@ -43,13 +53,20 @@ function tarot(r: any): MesaAberta {
   const cartas = casas.filter(([, c]) => c?.nome);
   return {
     texto: cartas.map(([casa, c]) => `- ${casa}: ${c.nome}`).join('\n'),
-    perguntas: doJogo({ tarotSpread: cartas.map(([, c]) => ({ card: { name: c.nome } })) }),
+    perguntas: [
+      ...doJogo({ tarotSpread: cartas.map(([, c]) => ({ card: { name: c.nome } })) }),
+      chapterOf('As regras de leitura arcanos maiores figuras naipe prazos agravantes atenuantes', /^As regras de leitura/i, 1),
+    ],
+    pecas: cartas.map(([casa, c]) => ({ titulo: `${casa}: ${c.nome}`, nomes: [c.nome, ...outrosNomes(c.nome)] })),
   };
 }
 
 const CASAS_CIGANAS: Record<string, string> = {
   energiaCentral: 'A energia central', passado: 'A raiz da questão', presente: 'O que atua agora', tendencia: 'O desfecho indicado',
   obstaculo: 'O obstáculo', caminho: 'O caminho favorável', conselho: 'O conselho',
+};
+const CIGANOS: Record<string, string[]> = {
+  'As Estrelas': ['Estrela'], 'A Serpente': ['Cobra'], 'A Cobra': ['Serpente'], 'O Cão': ['Cachorro'], 'O Cachorro': ['Cão'], 'Os Ratos': ['Rato'], 'O Rato': ['Ratos'], 'Os Caminhos': ['Caminho'], 'O Buquê': ['Flores', 'Buquê'],
 };
 function baralhoCigano(r: any): MesaAberta {
   const casas = Object.entries(r.leitura as Record<string, any>).filter(([, p]) => p?.carta?.nome);
@@ -66,8 +83,11 @@ function baralhoCigano(r: any): MesaAberta {
         };
       }),
       chapterOf('Os sentidos ampliados de cada carta Trevo sorte breve Chicote briga discussão Pássaros conversas fofocas Anel compromisso', /^Os sentidos ampliados/i, 10),
+      chapterOf('As leis da leitura em par em linha primeira carta assunto segunda adjetivo', /^As leis da leitura/i, 1),
+      chapterOf('As cartas boas as ruins e as neutras', /^As cartas boas/i, 1),
       chapterOf('prazos aproximados Cavaleiro poucos dias Pássaros dias Foice de repente Árvore anos Montanha Âncora demora Estrela à noite', /^O tempo pelas cartas/i, 1),
     ],
+    pecas: casas.map(([id, p]) => ({ titulo: `${CASAS_CIGANAS[id] || p.titulo}: ${p.carta.nome}`, nomes: [p.carta.nome, ...(CIGANOS[p.carta.nome] || [])] })),
   };
 }
 
@@ -87,9 +107,14 @@ function runas(r: any): MesaAberta {
       chapterOf('poemas rúnicos Fehu Ūr Þurs Ós Rád Cén riqueza auroque espinho cavalgada tocha', /^O que dizem os poemas r[uú]nicos/i, 2),
       ...(casas.some(([, p]) => p.invertida) ? [chapterOf('A runa invertida merkstave', /^A runa invertida/i, 1)] : []),
     ],
+    pecas: casas.map(([id, p]) => ({ titulo: `${CASAS_DAS_RUNAS[id] || p.titulo}: ${p.runa.nome}`, nomes: [p.runa.nome, p.runa.simbolo] })),
   };
 }
 
+const OUTRAS_QUEDAS: Record<number, string[]> = {
+  1: ['Okaran', 'Ọ̀kànràn'], 2: ['Ejioko', 'Eji Oko'], 3: ['Ogundá', 'Ẹ̀tàògúndá'], 4: ['Iroso', 'Ìrosùn'], 5: ['Ọ̀ṣẹ́', 'Oshe'], 6: ['Ọ̀bàrà'], 7: ['Odí'], 8: ['Ejionile', 'Ejiogbe', 'Èjì Ogbè', 'Èjìonílẹ̀'],
+  9: ['Osá', 'Ọ̀sá'], 10: ['Òfún', 'Ofum'], 11: ['Owonrin', 'Ọ̀wọ́nrín'], 12: ['Ejila'], 13: ['Ologbon'], 14: ['Ìká'], 15: ['Ogbe Ogunda', 'Ọ̀bẹ̀ògúndá'], 16: ['Aláfia', 'Alafia', 'Ejibê'],
+};
 function quedas(lista: Array<[string, number]>): MesaAberta {
   const vistas = new Set<number>();
   const perguntas = lista.flatMap(([, n]) => (vistas.has(n) ? [] : (vistas.add(n), doJogo({ buzios: { openCount: n, oduName: QUEDAS[n] } }))));
@@ -99,14 +124,20 @@ function quedas(lista: Array<[string, number]>): MesaAberta {
       ...(new Set(lista.map(([, n]) => n)).size < lista.length ? ['O odù que se repetiu na mesa reforça o recado.'] : []),
     ].join('\n'),
     perguntas: [...perguntas, chapterOf('A leitura das caídas juntas primeiro odu principal segundo completa', /^A leitura das ca[ií]das juntas/i, 1)],
+    pecas: lista.map(([casa, n]) => ({ titulo: `${casa}: ${QUEDAS[n]}`, nomes: [QUEDAS[n], ...(OUTRAS_QUEDAS[n] || [])] })),
   };
 }
 const buzios = (r: any) => quedas([['Caída principal', r.buzios.principal.queda], ['Caída que completa', r.buzios.complementar.queda], ['O que pede cuidado', r.buzios.alerta.queda]]);
 
 function ifa(r: any): MesaAberta {
-  const casas: Array<[string, any]> = [['Odù principal', r.odu.principal], ['Odù que completa', r.odu.complementar], ['O que pede cuidado', r.odu.sombra]];
-  const nomes = casas.map(([casa, o]) => [casa, ifaOdu(LUGAR_DO_ODU[semAcento(o.nome)], LUGAR_DO_ODU[semAcento(o.nome)])] as const);
-  return { texto: nomes.map(([casa, o]) => `- ${casa}: ${o.name}`).join('\n'), perguntas: nomes.flatMap(([, o]) => doJogo({ ifa: o })) };
+  // Os 256 odùs: perna direita e perna esquerda do opelê
+  const casas = ['Odù principal', 'Odù que completa', 'O que pede cuidado'];
+  const nomes = (r.opele as Array<{ direita: number; esquerda: number }>).map((o, k) => [casas[k], ifaOdu(o.direita, o.esquerda)] as const);
+  return {
+    texto: nomes.map(([casa, o]) => `- ${casa}: ${o.name}`).join('\n'),
+    perguntas: nomes.flatMap(([, o]) => doJogo({ ifa: o })),
+    pecas: nomes.map(([casa, o]) => ({ titulo: `${casa}: ${o.name}`, nomes: [o.name, ...(o.name === 'Èjì Ogbè' ? ['Ogbè Méjì', 'Ejiogbe'] : [])] })),
+  };
 }
 
 function iChing(r: any): MesaAberta {
@@ -124,7 +155,17 @@ function iChing(r: any): MesaAberta {
         ? [`- Linhas em mutação, contadas de baixo para cima: ${mutaveis.join(', ')}. Valem as frases destas linhas do hexagrama ${h.number}.`, `- Caminha para o hexagrama ${segundo.number}, ${segundo.name}`]
         : ['- Nenhuma linha em mutação: a situação está firme e vale o hexagrama inteiro.']),
     ].join('\n'),
-    perguntas: doJogo({ moedas: { hexagram: h, second: segundo, changing: mutaveis } }).filter((q) => !/três moedas/.test(q.query)),
+    perguntas: [
+      ...doJogo({ moedas: { hexagram: h, second: segundo, changing: mutaveis } }).filter((q) => !/três moedas/.test(q.query)),
+      chapterOf('Os oito trigramas Céu Terra Trovão Água Montanha Vento Fogo Lago', /^Os oito trigramas/i, 1),
+    ],
+    pecas: [
+      { titulo: `Hexagrama ${h.number}: ${h.name}`, nomes: [h.name.replace(/\s*\(.*$/, ''), `hexagrama ${h.number}`] },
+      ...(segundo ? [
+        { titulo: `Linhas em mutação: ${mutaveis.join(', ')}`, nomes: ['linha', 'linhas'] },
+        { titulo: `Caminha para ${segundo.number}: ${segundo.name}`, nomes: [segundo.name.replace(/\s*\(.*$/, ''), `hexagrama ${segundo.number}`] },
+      ] : []),
+    ],
   };
 }
 
@@ -143,9 +184,14 @@ function saoCipriano(r: any): MesaAberta {
           chapterOf('Capítulo VIII o sistema de deitar as cartas de São Cipriano ouros espadas copas paus', /^Cap[ií]tulo VIII: o sistema de deitar/i, 4),
           secaoDe('Poderes ocultos V As cartas tal qual as deitava São Cipriano', /^Poderes ocultos/i, /^V\. As cartas/i, 2),
         ],
+    pecas: r.leitura.map((l: any) => ({ titulo: `${l.titulo}: ${l.carta.nome}`, nomes: [l.carta.nome, ...outrosNomes(l.carta.nome)] })),
   };
 }
 
+/** Como o livro chama a mesma pedra. */
+const PEDRAS: Record<string, string[]> = {
+  'Quartzo Transparente': ['Cristal de rocha', 'Quartzo branco'], 'Quartzo Verde': ['Quartzo-verde'], 'Olho de Tigre': ['Olho-de-tigre'], 'Pedra da Lua': ['Pedra-da-lua'], 'Pedra do Sol': ['Pedra-do-sol'], 'Lápis-Lazúli': ['Lápis lazúli'],
+};
 function cristais(r: any): MesaAberta {
   const casas = Object.values(r.leitura as Record<string, any>).filter((p) => p?.cristal?.nome);
   return {
@@ -156,8 +202,12 @@ function cristais(r: any): MesaAberta {
       chapterOf('As correspondências mágicas dos perfumes cores pedras e metais', /^As correspond[eê]ncias m[aá]gicas dos perfumes/i, 2),
       chapterOf('A magia das pedras e dos cristais', /^A MAGIA DAS PEDRAS E DOS CRISTAIS/i, 1),
       chapterOf('O primeiro cristal limpeza energização', /^O primeiro cristal/i, 1),
+      chapterOf('Os cristais na magia', /^Os cristais na magia/i, 2),
       chapterOf('Como programar um cristal usos diversos', /^Como programar um cristal/i, 2),
+      // A pedra que saiu, onde mais o livro falar dela
+      ...casas.map((p): BookQuestion => ({ query: `${p.cristal.nome} pedra cristal correspondência proteção`, names: [p.cristal.nome, ...(PEDRAS[p.cristal.nome] || [])], take: 1 })),
     ],
+    pecas: casas.map((p) => ({ titulo: `${p.titulo}: ${p.cristal.nome}`, nomes: [p.cristal.nome, ...(PEDRAS[p.cristal.nome] || [])] })),
   };
 }
 
@@ -175,6 +225,7 @@ function mesaRadionica(r: any): MesaAberta {
       secaoDe('A magia negra e o ataque das trevas os recursos contra o ataque', /^A magia negra e o ataque/i, /^(Os recursos contra|M[eé]todo E)/i, 2),
       chapterOf('A magia das cores', /^A MAGIA DAS CORES/i, 2),
     ],
+    pecas: campos.map((c) => ({ titulo: `${c.nome}: ${c.indicadorPrincipal.nome}`, nomes: [c.nome, String(c.nome).replace(/^Campo\s+/i, ''), c.indicadorPrincipal.nome] })),
   };
 }
 
@@ -193,6 +244,8 @@ function astrologia(p: PessoaDaMesa): MesaAberta {
     ...(luaCerta ? [noSigno('Lua', signo('Lua'))] : []),
     ...(ascendente ? [noSigno('Ascendente', ascendente), chapterOf('As doze casas nome tradicional assuntos', /^As doze casas/i, 2)] : []),
     chapterOf('Os aspectos ângulo natureza sentido conjunção trígono quadratura', /^Os aspectos/i, 1),
+    secaoDe('Entendendo a simbologia do mapa astral os planetas as forças da personalidade', /^Entendendo a simbologia do mapa/i, ascendente ? /./ : /^Os (planetas|signos)/i, 6),
+    ...(ascendente ? [chapterOf('Os signos nas casas primeira casa Áries segunda casa Touro o signo que ocupa cada casa mostra como', /^Os signos nas casas/i, 4)] : []),
   ];
   const vistas = new Set<string>();
   return {
@@ -204,11 +257,16 @@ function astrologia(p: PessoaDaMesa): MesaAberta {
       ...(m.aspectos.length ? [`- Aspectos: ${m.aspectos.slice(0, 6).map((a) => `${a.a} em ${a.tipo} com ${a.b}`).join('; ')}`] : []),
     ].join('\n'),
     perguntas: perguntas.filter((q) => !vistas.has(q.query) && vistas.add(q.query)),
+    pecas: [
+      ...m.posicoes.filter((x) => luaCerta || x.astro !== 'Lua').map((x) => ({ titulo: `${x.astro} em ${x.signo}`, nomes: [x.astro] })),
+      ...(ascendente ? [{ titulo: `Ascendente em ${ascendente}`, nomes: ['Ascendente'] }] : []),
+    ],
   };
 }
 
 function numerologia(p: PessoaDaMesa, anoCorrente: number): MesaAberta {
   const n = calcularNumerologia(p.nome, p.nascimento, anoCorrente);
+  const dia = Number(p.nascimento.slice(8));
   return {
     texto: [
       `- Destino (Caminho de Vida): ${n.destino}`, `- Expressão: ${n.expressao}`, `- Motivação (Alma): ${n.motivacao}`, `- Impressão (Personalidade): ${n.impressao}`,
@@ -218,7 +276,26 @@ function numerologia(p: PessoaDaMesa, anoCorrente: number): MesaAberta {
       `- Ano pessoal em ${anoCorrente}: ${n.anoPessoal}`,
       `- Desafios: ${n.desafios.join(', ')}`,
     ].join('\n'),
-    perguntas: doJogo({ numerology: { lifePathNumber: n.destino } }),
+    perguntas: [
+      ...doJogo({ numerology: { lifePathNumber: n.destino } }),
+      // "O dia em que nascemos", a numerologia do próprio Cipriano
+      { query: `A numerologia de Cipriano o dia em que nascemos caráter cuidados profissões dia ${dia}`, wholeSection: { chapter: /^A numerologia de Cipriano/i, start: /./, keep: new RegExp(`(^|\\n)\\s*${dia} — `) }, take: 1 },
+      // Idealidade, expressão, destino, lição de vida, desafio, ano pessoal e o que falta no nome, número por número
+      secaoDe('Os significados dos números idealidade expressão destino lição de vida desafio ausência no nome', /^A numerologia \(continua/i, /^Os significados dos números/i, 7),
+      secaoDe('Os números fatais cármicos 13 14 16 19 e os positivos dármicos', /^A numerologia \(continua/i, /^Os números .fatais/i, 1),
+    ],
+    pecas: [
+      { titulo: `Destino: ${n.destino}`, nomes: ['Destino', 'Caminho de Vida'] },
+      { titulo: `Expressão: ${n.expressao}`, nomes: ['Expressão'] },
+      { titulo: `Motivação: ${n.motivacao}`, nomes: ['Motivação', 'Alma'] },
+      { titulo: `Impressão: ${n.impressao}`, nomes: ['Impressão', 'Personalidade'] },
+      { titulo: `Dia de nascimento: ${n.diaDeNascimento}`, nomes: ['dia de nascimento', 'dia em que nasceu', 'dia em que você nasceu', 'nasceu no dia', 'nasceu num dia', 'nasceu em um dia'] },
+      { titulo: `Maturidade: ${n.maturidade}`, nomes: ['Maturidade'] },
+      { titulo: `Lições cármicas: ${n.licoes.join(', ') || 'nenhuma'}`, nomes: ['lição', 'lições'] },
+      ...(n.dividas.length ? [{ titulo: `Dívidas cármicas: ${n.dividas.join(', ')}`, nomes: ['dívida', 'dívidas'] }] : []),
+      { titulo: `Ano pessoal: ${n.anoPessoal}`, nomes: ['ano pessoal'] },
+      { titulo: `Desafios: ${n.desafios.join(', ')}`, nomes: ['desafio', 'desafios'] },
+    ],
   };
 }
 

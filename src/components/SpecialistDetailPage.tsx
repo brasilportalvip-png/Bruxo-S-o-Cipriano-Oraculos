@@ -1,3 +1,4 @@
+import { dec } from '../utils/numeros';
 import React from 'react';
 import { ArrowLeft, Star, ShieldCheck, Clock, MessageSquare, Video, Calendar, Sparkles } from 'lucide-react';
 import { Consultant, OracleType } from '../types';
@@ -112,7 +113,7 @@ export const SpecialistDetailPage: React.FC<SpecialistDetailPageProps> = ({
               {consultant.totalReviews > 0 && (
                 <span className="flex items-center gap-1 text-amber-400 font-bold">
                   <Star className="w-4 h-4 fill-amber-400" />
-                  {consultant.rating.toFixed(1)}
+                  {dec(consultant.rating, 1)}
                   <span className="text-gray-400 font-normal">({consultant.totalReviews} avaliações)</span>
                 </span>
               )}
@@ -123,7 +124,7 @@ export const SpecialistDetailPage: React.FC<SpecialistDetailPageProps> = ({
           <div className="text-left sm:text-right bg-black/40 p-4 rounded-2xl border border-white/5 w-full sm:w-auto">
             <div className="text-[11px] text-gray-400 uppercase tracking-wider font-semibold">Valor por minuto</div>
             <div className="text-2xl font-black text-white font-mono">
-              R$ {consultant.pricePerMinute.toFixed(2).replace('.', ',')}
+              R$ {dec(consultant.pricePerMinute)}
             </div>
           </div>
         </div>
@@ -165,7 +166,7 @@ export const SpecialistDetailPage: React.FC<SpecialistDetailPageProps> = ({
             className="flex-1 py-3 bg-white/10 hover:bg-white/20 text-white font-bold text-xs uppercase tracking-wider rounded-xl cursor-pointer flex items-center justify-center gap-2 border border-white/10 transition-colors"
           >
             <Video className="w-4 h-4 text-purple-400" />
-            {consultant.videoEnabled ? `Vídeo — ${Number(consultant.videoPricePerMinute || consultant.pricePerMinute).toFixed(2)} min/min` : 'Vídeo indisponível'}
+            {consultant.videoEnabled ? `Vídeo — ${dec(Number(consultant.videoPricePerMinute || consultant.pricePerMinute))} min/min` : 'Vídeo indisponível'}
           </button>
         </div>
       </div>

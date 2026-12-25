@@ -1,3 +1,4 @@
+import { dec } from '../utils/numeros';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Star, MessageSquare, Video, Shield, Clock, Calendar, Sparkles } from 'lucide-react';
@@ -67,12 +68,12 @@ export const ConsultantProfileModal: React.FC<Props> = ({
 
 
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+      <div className="fixed inset-0 z-50 flex p-4 bg-black/80 backdrop-blur-md overflow-y-auto">
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.95 }}
-          className="relative w-full max-w-2xl max-h-[90vh] bg-[#150F26] border border-amber-500/30 rounded-3xl shadow-2xl overflow-y-auto text-slate-100 flex flex-col"
+          className="relative w-full max-w-2xl max-h-[90vh] bg-[#150F26] border border-amber-500/30 rounded-3xl shadow-2xl overflow-y-auto text-slate-100 flex flex-col m-auto"
         >
           {/* Header Banner */}
           <div className="relative h-32 bg-gradient-to-r from-purple-950 via-[#1F1638] to-indigo-950 p-6 flex items-end">
@@ -109,7 +110,7 @@ export const ConsultantProfileModal: React.FC<Props> = ({
                   {consultant.totalReviews > 0 && (
                     <span className="flex items-center gap-1 text-amber-400 font-bold">
                       <Star className="w-4 h-4 fill-amber-400" />
-                      {consultant.rating.toFixed(1)}
+                      {dec(consultant.rating, 1)}
                       <span className="text-slate-400 font-normal">({consultant.totalReviews} avaliações)</span>
                     </span>
                   )}
@@ -130,7 +131,7 @@ export const ConsultantProfileModal: React.FC<Props> = ({
 </span>
 
 <span className="text-lg font-bold text-amber-300 font-mono">
-  {consultant.pricePerMinute.toFixed(2)} min do saldo
+  {dec(consultant.pricePerMinute)} min do saldo
 </span>
 
 <span className="block text-[10px] text-slate-400">
@@ -232,7 +233,7 @@ disabled={!canStartConsultation}
                 className="flex items-center justify-center gap-2 py-3 bg-[#1F1638] hover:bg-purple-900/50 border border-purple-700/50 text-purple-200 font-bold text-sm rounded-xl transition-all"
               >
                 <Video className="w-4 h-4 text-amber-400" />
-                {consultant.videoEnabled ? `Iniciar Vídeo (${Number(consultant.videoPricePerMinute || consultant.pricePerMinute).toFixed(2)} min/min)` : 'Vídeo indisponível'}
+                {consultant.videoEnabled ? `Iniciar Vídeo (${dec(Number(consultant.videoPricePerMinute || consultant.pricePerMinute))} min/min)` : 'Vídeo indisponível'}
               </button>
             </div>
           </div>

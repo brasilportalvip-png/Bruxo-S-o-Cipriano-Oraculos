@@ -1,3 +1,4 @@
+import { saldoCurto } from '../utils/numeros';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Wallet,
@@ -144,14 +145,14 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
                 <span className="font-gotica text-lg sm:text-2xl text-gray-100">Bruxo</span>
                 <span className="font-gotica text-lg sm:text-2xl texto-ouro">São Cipriano</span>
               </div>
-              <p className="font-cinzel text-[9px] sm:text-[10px] font-bold tracking-[0.35em] uppercase texto-sangue mt-0.5">
+              <p className="font-cinzel text-[10px] sm:text-[10px] font-bold tracking-[0.35em] uppercase texto-sangue mt-0.5">
                 Oráculos
               </p>
             </div>
           </a>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-1 glass-card px-3 py-1.5 rounded-full border border-white/10">
+          <nav className="hidden xl:flex items-center gap-1 glass-card px-3 py-1.5 rounded-full border border-white/10">
             <a
               href={hrefFor('showcase')}
               onClick={(event) => handleInternalLink(event, 'showcase')}
@@ -303,7 +304,7 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
               <a
                 href={hrefFor('adminDashboard')}
                 onClick={(event) => handleInternalLink(event, 'adminDashboard')}
-                className="lg:hidden flex items-center gap-1 px-2 py-1.5 rounded-xl bg-emerald-500 text-black text-[11px] font-black tracking-tight whitespace-nowrap shadow-md"
+                className="xl:hidden flex items-center gap-1 px-2 py-1.5 rounded-xl bg-emerald-500 text-black text-[11px] font-black tracking-tight whitespace-nowrap shadow-md"
                 aria-label="Abrir painel administrativo"
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
@@ -315,7 +316,7 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
               <a
                 href={hrefFor('consultantDashboard')}
                 onClick={(event) => handleInternalLink(event, 'consultantDashboard')}
-                className="lg:hidden flex items-center gap-1 px-2 py-1.5 rounded-xl bg-amber-400 text-black text-[11px] font-black tracking-tight whitespace-nowrap shadow-md"
+                className="xl:hidden flex items-center gap-1 px-2 py-1.5 rounded-xl bg-amber-400 text-black text-[11px] font-black tracking-tight whitespace-nowrap shadow-md"
                 aria-label="Abrir painel profissional"
               >
                 <UserCheck className="w-3.5 h-3.5" />
@@ -327,11 +328,11 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
               <a
                 href={hrefFor('clientDashboard')}
                 onClick={(event) => handleInternalLink(event, 'clientDashboard')}
-                className="lg:hidden flex items-center gap-1 px-2 py-1.5 rounded-xl bg-purple-900/60 border border-amber-400/40 text-amber-300 text-[11px] font-bold whitespace-nowrap"
+                className="xl:hidden flex items-center gap-1 px-2 py-1.5 rounded-xl bg-purple-900/60 border border-amber-400/40 text-amber-300 text-[11px] font-bold whitespace-nowrap"
                 aria-label="Abrir minha carteira"
               >
                 <Wallet className="w-3.5 h-3.5 text-amber-400" />
-                <span>{user.minuteBalance ?? 0}m</span>
+                <span>{saldoCurto(user.minuteBalance)}m</span>
               </a>
             )}
 
@@ -380,11 +381,11 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
                 <div className="flex items-center gap-1.5 sm:gap-2 pr-2 sm:pr-3">
                   <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#d4af37]" />
                   <div className="text-left">
-                    <span className="block text-[8px] sm:text-[9px] uppercase tracking-wider text-gray-400 font-semibold">
+                    <span className="block text-[10px] sm:text-[10px] uppercase tracking-wider text-gray-400 font-semibold">
                       Minutos
                     </span>
                     <span className="text-xs font-mono font-bold text-amber-300">
-                      {user.minuteBalance ?? 0}m
+                      {saldoCurto(user.minuteBalance)}m
                     </span>
                   </div>
                 </div>
@@ -412,7 +413,7 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
                   <span className="block text-xs font-medium text-white truncate max-w-[140px]" title={user.name}>
                     {saudacaoPorHorario(relogio)}, {primeiroNome(user.name)}
                   </span>
-                  <span className="block text-[9px] gold-accent font-semibold uppercase tracking-wider">
+                  <span className="block text-[10px] gold-accent font-semibold uppercase tracking-wider">
                     {dataCurta} · {relogio.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>
@@ -424,7 +425,7 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
               ref={mobileMenuButtonRef}
               type="button"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="lg:hidden p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 hover:text-white transition-all cursor-pointer"
+              className="xl:hidden p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 hover:text-white transition-all cursor-pointer"
               aria-label={isMobileMenuOpen ? 'Fechar menu' : 'Abrir menu'}
               aria-expanded={isMobileMenuOpen}
               aria-controls="mobile-primary-navigation"
@@ -439,7 +440,7 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
           <nav
             id="mobile-primary-navigation"
             aria-label="Navegação principal móvel"
-            className="lg:hidden fixed z-50 left-0 right-0 top-16 sm:top-20 h-[calc(100dvh-4rem)] sm:h-[calc(100dvh-5rem)] bg-[#07050f]/98 border-b border-purple-900/40 px-4 py-5 pb-16 space-y-5 shadow-2xl backdrop-blur-2xl animate-in slide-in-from-top duration-200 overflow-y-auto overscroll-contain"
+            className="xl:hidden fixed z-50 left-0 right-0 top-16 sm:top-20 h-[calc(100dvh-4rem)] sm:h-[calc(100dvh-5rem)] bg-[#07050f]/98 border-b border-purple-900/40 px-4 py-5 pb-16 space-y-5 shadow-2xl backdrop-blur-2xl animate-in slide-in-from-top duration-200 overflow-y-auto overscroll-contain"
           >
             {isAuthenticated && (
             <div className="space-y-2">
@@ -518,7 +519,7 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
                     </div>
                   </div>
                   <span className="text-[11px] font-mono font-black text-amber-300">
-                    {user.minuteBalance ?? 0} min
+                    {saldoCurto(user.minuteBalance)} min
                   </span>
                 </a>
                 )}

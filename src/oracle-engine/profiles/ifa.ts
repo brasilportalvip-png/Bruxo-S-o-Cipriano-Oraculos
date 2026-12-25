@@ -667,6 +667,19 @@ function detectarTema(pergunta: string): string {
   return 'geral';
 }
 
+/**
+ * O opelê tem duas pernas de 16 sinais: 256 odùs, todos com a mesma chance.
+ * O odù do jogo é a perna direita; aqui sai a esquerda de cada um. Lugares na ordem de Ifá (0 a 15).
+ */
+function lancarOpele(nome: string, data: string, pergunta: string) {
+  const semente = semear(limparNome(nome), data, normalizar(pergunta), 'opele');
+  const usados = new Set<number>();
+  return [0, 1, 2].map((casa) => {
+    const n = sortearIndice(semente, casa, 256, usados);
+    return { direita: n >> 4, esquerda: n & 15 };
+  });
+}
+
 /** Os três odùs do jogo, sorteados um a um, sem repetir. */
 function selecionarOdus(nome: string, data: string, pergunta: string) {
   const semente = semear(limparNome(nome), data, normalizar(pergunta));
@@ -792,6 +805,8 @@ Não invente novos Odùs.
       complementar,
       sombra
     },
+
+    opele: lancarOpele(nome, nascimento, pergunta),
 
     resumoParaOraculo
   };

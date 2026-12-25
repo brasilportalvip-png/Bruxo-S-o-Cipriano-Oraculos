@@ -1,13 +1,15 @@
 import express, { Request, Response, NextFunction } from 'express';
 import path from 'path';
 import fs from 'fs';
+import { resumoDoPainel } from './serverlib/services/resumoDoPainel.js';
 import { fileURLToPath } from 'url';
 import {
   executarOracleProfile,
   validarEntradaOraculo,
   normalizarOracleProfileId,
 } from './src/oracle-engine/index.js';
-import { blocoDaMesa, prepararConsulta, type ConsultaPronta } from './serverlib/livro/consulta.js';
+import { horaDoCadastro, blocoDaMesa, prepararConsulta, type ConsultaPronta } from './serverlib/livro/consulta.js';
+import { leituraInteira } from './serverlib/livro/inteira.js';
 import { lerJogoGuardado } from './serverlib/livro/turno.js';
 import { parseAndValidateDate } from './src/utils/dateNormalizer.js';
 import { abrirMesa } from './serverlib/livro/mesa.js';
@@ -1471,12 +1473,12 @@ app.get('/api/admin/readiness-audit', ...requireAdmin, (_req: Request, res: Resp
     pillars: [
       { id: 'runtime', name: 'Servidor Express & Runtime Node 22', status: 'pass', latencyMs: 1, details: 'Porta 3000, Vite SPA fallback, compressão e Helmet ativos' },
       { id: 'security', name: 'Segurança WAF, RBAC & API Keys Ocultas', status: 'pass', latencyMs: 2, details: 'GEMINI_API_KEY 100% no servidor, HMAC em webhooks e guards RBAC' },
-      { id: 'oracles', name: '10 Motores Oraculares Nativos', status: 'pass', latencyMs: 1, details: 'Tarot, Búzios, Cigano, Runas, Numerologia, Cabala, Astrologia e mais' },
-      { id: 'workforce', name: '26 Especialistas com Avatares Blindados', status: 'pass', latencyMs: 1, details: 'Gênero estrito, fotos exclusivas e fallback com detecção semântica' },
-      { id: 'finance', name: 'Motor Financeiro, Pacotes & Tarifação', status: 'pass', latencyMs: 1, details: '4 pacotes de minutos, tarifação por segundo e split de comissões' },
+      { id: 'oracles', name: '11 Oráculos ligados ao Livro', status: process.env.GEMINI_API_KEY ? 'pass' : 'warning', latencyMs: 1, details: 'Tarot, Búzios, Cigano, Runas, Numerologia, Cabala, Astrologia e mais' },
+      { id: 'workforce', name: `${consultantsCount} Especialistas com Avatares Blindados`, status: 'pass', latencyMs: 1, details: 'Gênero estrito, fotos exclusivas e fallback com detecção semântica' },
+      { id: 'finance', name: 'Motor Financeiro, Pacotes & Tarifação', status: mpConfig ? 'pass' : 'warning', latencyMs: 1, details: '4 pacotes de minutos, tarifação por segundo e split de comissões' },
       { id: 'consultation', name: 'Salas de Consulta, Chat & WebRTC', status: 'pass', latencyMs: 2, details: 'Sinalização WebRTC, chat síncrono e encerramento automático sem saldo' },
       { id: 'pwa_seo', name: 'PWA, Favicons, Sitemaps & Metatags', status: 'pass', latencyMs: 1, details: 'Manifest V3, Service Worker, ícones binários e sitemaps XML indexáveis' },
-      { id: 'database', name: 'Sincronização Firestore & Segurança de Regras', status: 'pass', latencyMs: 1, details: 'firestore.rules com proteção de carteiras e persistência auditada' },
+      { id: 'database', name: 'Sincronização Firestore & Segurança de Regras', status: adminDb ? 'pass' : 'warning', latencyMs: 1, details: 'firestore.rules com proteção de carteiras e persistência auditada' },
     ],
   });
 });
@@ -3790,7 +3792,19 @@ app.post('/api/admin/consultants/:id/payouts', ...requireAdmin, async (req: Auth
   }
 });
 
+/** Até que hora o saldo paga a consulta: minutos inteiros que cabem no saldo. */
+const fimDoSaldo = (inicio: string, saldo: number, porMinuto: number): string =>
+  new Date(Date.parse(inicio) + Math.max(1, Math.floor(saldo / (porMinuto || 1) + 1e-9)) * 60_000).toISOString();
+
+/** A conta para no fim do saldo, mesmo que o encerramento chegue depois. */
+const fimDaConta = (autoEndsAt: unknown): number => {
+  const limite = Date.parse(String(autoEndsAt || ''));
+  return Number.isFinite(limite) ? Math.min(Date.now(), limite) : Date.now();
+};
+
 interface ServerConsultationSession {
+  /** Hora da última mensagem respondida pelo oraculista da casa. */
+  ultimaConversaEm?: string;
   id: string;
   userId: string;
   consultantId: string;
@@ -3904,9 +3918,8 @@ app.post(
           (typeof profileData.activeConsultationId === 'string' && profileData.activeConsultationId !== consultationId)
         )) throw new Error('CONSULTANT_ALREADY_BUSY');
         const balance = Math.max(0, Number(userSnapshot.data()?.minuteBalance ?? userSnapshot.data()?.balance ?? 0));
-        const maxWholeMinutes = Math.max(1, Math.floor(balance / Number(found.session.pricePerMinute || 1)));
         const transactionPatch = nextStatus === 'active'
-          ? { ...patch, autoEndsAt: new Date(now.getTime() + maxWholeMinutes * 60_000).toISOString() }
+          ? { ...patch, autoEndsAt: fimDoSaldo(now.toISOString(), balance, Number(found.session.pricePerMinute)) }
           : patch;
         transaction.update(found.reference!, transactionPatch);
         transaction.set(adminDb.collection('consultantCallQueues').doc(authenticatedConsultantId).collection('sessions').doc(consultationId), transactionPatch, { merge: true });
@@ -3970,7 +3983,7 @@ app.get('/api/finance/active-consultation', requireAuth, async (req: Authenticat
     const activeSession = Object.values(consultationSessionsDb).find(
       (session) => session.userId === userId && ['requested', 'active'].includes(session.status),
     );
-    return res.json({ success: true, data: { activeSession: activeSession || null } });
+    return res.json({ success: true, data: { activeSession: activeSession || null, agora: new Date().toISOString() } });
   }
 
   try {
@@ -3997,7 +4010,7 @@ app.get('/api/finance/active-consultation', requireAuth, async (req: Authenticat
       return res.json({ success: true, data: { activeSession: null } });
     }
 
-    return res.json({ success: true, data: { activeSession: session } });
+    return res.json({ success: true, data: { activeSession: session, agora: new Date().toISOString() } });
   } catch (error) {
     console.error('[Bruxo São Cipriano Oráculos] Falha ao recuperar consulta ativa:', error);
     return res.status(500).json({
@@ -4040,7 +4053,7 @@ app.post('/api/consultations/:id/messages', requireAuth, async (req: Authenticat
   const message: ServerConsultationMessage = {
     id: `msg_${crypto.randomUUID()}`, senderId: req.user.uid,
     senderName: req.user.name || (found.session.userId === req.user.uid ? 'Cliente' : found.session.consultantName),
-    text, timestamp: now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), createdAt: now.toISOString(),
+    text, timestamp: now.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }), createdAt: now.toISOString(),
   };
   let messages = [...(found.session.messages || []), message].slice(-200);
   if (adminDb && found.reference) {
@@ -4347,7 +4360,7 @@ app.post(
             requestedAt: startedAt,
             expiresAt,
             reservedMinutes: pricePerMinute,
-          } : {}),
+          } : { autoEndsAt: fimDoSaldo(startedAt, balanceBefore, pricePerMinute) }),
         };
 
         consultationSessionsDb[
@@ -4511,6 +4524,7 @@ if (
 
   const isStaleUnopenedSession =
     activeMessages.length === 0 &&
+    !activeSessionData.ultimaConversaEm &&
     (
       !Number.isFinite(
         activeStartedAt,
@@ -4553,7 +4567,7 @@ if (
                 requestedAt: startedAt,
                 expiresAt,
                 reservedMinutes: pricePerMinute,
-              } : {}),
+              } : { autoEndsAt: fimDoSaldo(startedAt, balanceBefore, pricePerMinute) }),
               createdAt:
                 startedAt,
             };
@@ -4977,7 +4991,7 @@ app.post(
             1,
             Math.ceil(
               (
-                Date.now() -
+                fimDaConta(serverSession.autoEndsAt) -
                 startedAtMilliseconds
               ) /
                 60000,
@@ -5354,7 +5368,7 @@ app.post(
                 1,
                 Math.ceil(
                   (
-                    Date.now() -
+                    fimDaConta(sessionData.autoEndsAt) -
                     startedAtMilliseconds
                   ) /
                     60000,
@@ -6616,8 +6630,9 @@ INSTRUÇÕES DE INTERPRETAÇÃO:
         maxTokens: 2500,
         tempoTotalMs: writingTime(inicioDoPedido),
       });
+      const lida = await leituraInteira(rawText, consulta.pecas, continuarLeitura(ai, systemInstruction, prompt, inicioDoPedido));
       const sanitizedOutput = blindarLinguagemOracular(
-        rawText.replace(/<script.*?>.*?<\/script>/gi, ''),
+        lida.replace(/<script.*?>.*?<\/script>/gi, ''),
       ).trim();
 
       if (sanitizedOutput.length <= 20) {
@@ -6724,6 +6739,15 @@ INSTRUÇÕES DE INTERPRETAÇÃO:
 
 
 /** O botão de jogar, na consulta com profissional: abre um jogo de verdade e devolve o que saiu. */
+/** Escreve a continuação quando a leitura esqueceu alguma peça, só com o tempo que sobrou dos 60 s da Vercel. */
+function continuarLeitura(ai: NonNullable<ReturnType<typeof getGeminiClient>>, systemInstruction: string, prompt: string, inicio: number) {
+  return async (pedido: string): Promise<string> => {
+    const sobra = 54_000 - (Date.now() - inicio);
+    if (sobra < 6_000) return '';
+    return (await escreverLeitura({ ai, systemInstruction, prompt: prompt + pedido, maxTokens: 2000, tempoTotalMs: sobra })).texto;
+  };
+}
+
 app.post('/api/oracle/open-table', requireAuth, (req: AuthenticatedRequest, res: Response) => {
   const oraculo = normalizarOracleProfileId(String(req.body?.oracleType || ''));
   if (!oraculo) return res.status(400).json({ success: false, error: { code: 'INVALID_ORACLE', message: 'Este oráculo não existe.' } });
@@ -6825,6 +6849,13 @@ app.post('/api/ai/virtual-attendant-chat', requireAuth, async (req: Authenticate
           error: { code: 'NO_ACTIVE_CONSULTATION', message: `Esta consulta já terminou. Abra uma nova consulta com ${attendant.name} para continuar.` },
         });
       }
+      if (sessao.autoEndsAt && Date.now() > Date.parse(sessao.autoEndsAt) + 5_000) {
+        return res.status(403).json({
+          success: false,
+          error: { code: 'BALANCE_FINISHED', message: 'O seu saldo de minutos terminou. Recarregue para continuar a consulta.' },
+        });
+      }
+      await pessoa.collection('consultationSessions').doc(aberta).update({ ultimaConversaEm: new Date().toISOString() });
     }
 
     const ai = getGeminiClient();
@@ -6929,7 +6960,7 @@ COMO VOCÊ ATENDE:
 3. Não puxe esse assunto e não explique como o atendimento funciona. Só não minta: nunca afirme que é uma pessoa de carne e osso. Se perguntarem isso de verdade, diga em uma frase, na sua voz, que você é ${attendant.name}, personagem desta casa, e não uma pessoa, e volte para o jogo.
 4. Você sabe o dia, a data e a hora exatos deste momento (veja MOMENTO REAL DA CONSULTA). Se perguntarem que dia ou que horas são, responda certo.
 5. Se faltar o nome completo ou a data de nascimento de alguém mencionado, dê a primeira resposta que o jogo mostra e peça esses dados com carinho para aprofundar.
-6. Resposta de até 1200 caracteres, para a consulta render nos minutos da pessoa. Quando passar ebó, banho, reza ou oração do livro, passe inteiro, até 2800 caracteres.
+6. Quando abrir jogo novo, leia a mesa inteira, em até 2800 caracteres: nenhuma peça pode ficar de fora. Nas outras respostas, até 1200 caracteres, para a consulta render nos minutos da pessoa. Quando passar ebó, banho, reza ou oração do livro, passe inteiro, até 2800 caracteres.
 
 ${contextoConsulta.regrasDeLeitura}
 
@@ -6938,7 +6969,7 @@ ${conhecimentoDoSite}`;
 const birthTimeInformation =
   userProfile?.doesNotKnowBirthTime === true
     ? 'Não conhecido pelo consulente'
-    : userProfile?.birthTime || 'Não informado';
+    : horaDoCadastro(userProfile?.birthTime, [cleanMessage, ...daPessoa.map((m: any) => m.text)]) || 'Não informado (se precisar do Ascendente, pergunte)';
 
 const prompt = `Consulente: ${userProfile?.name || 'Consulente'}
 DADOS NATAL (raio-x da pessoa: personalidade, caminhos, karma)
@@ -6980,7 +7011,8 @@ try {
     maxTokens: 2500,
     tempoTotalMs: writingTime(inicioDoPedido),
   });
-  responseText = blindarLinguagemOracular(escrita.texto);
+  const lida = await leituraInteira(escrita.texto, consulta.pecas, continuarLeitura(ai, systemInstruction, prompt, inicioDoPedido));
+  responseText = blindarLinguagemOracular(lida);
   modelUsed = escrita.modelo;
   failedModels = escrita.falhas;
 } catch (erro) {
@@ -6998,7 +7030,7 @@ try {
       culturallyRespectful: true,
       // Aviso do livro (morte, doença, matança) não é resposta insegura.
       safe: !/\bbomba\b/i.test(responseText),
-      withinCharacterLimit: responseText.length <= 3000,
+      withinCharacterLimit: responseText.length <= 6000,
       requiresHumanReview: false,
       issues: [],
     };
@@ -8033,6 +8065,26 @@ app.delete('/api/admin/users/:id', ...requireAdmin, async (req: AuthenticatedReq
   } catch (error) {
     console.error('[Bruxo São Cipriano Oráculos] Falha ao excluir conta:', error);
     return res.status(500).json({ success: false, error: { code: 'ADMIN_USER_DELETE_FAILED', message: 'Não foi possível excluir a conta.' } });
+  }
+});
+
+/** Números do painel: pagamentos aprovados de todos os clientes e consultas encerradas. Nada estimado. */
+app.get('/api/admin/resumo', ...requireAdmin, async (_req: AuthenticatedRequest, res: Response) => {
+  try {
+    if (!adminDb) return res.status(503).json({ success: false, error: { code: 'FIRESTORE_NOT_AVAILABLE', message: 'Banco de dados temporariamente indisponível.' } });
+    const banco = adminDb;
+    const [pagos, localizadores] = await Promise.all([
+      banco.collection('mercadoPagoPayments').where('credited', '==', true).limit(5000).get(),
+      banco.collection('consultationLocators').orderBy('createdAt', 'desc').limit(500).get(),
+    ]);
+    const chaves = localizadores.docs
+      .filter((doc) => doc.data()?.userId)
+      .map((doc) => banco.collection('users').doc(String(doc.data().userId)).collection('consultationSessions').doc(doc.id));
+    const consultas = chaves.length ? await banco.getAll(...chaves) : [];
+    return res.json({ success: true, data: resumoDoPainel(pagos.docs.map((d) => d.data()), consultas.map((d) => d.data() || {})) });
+  } catch (error) {
+    console.error('[Bruxo São Cipriano Oráculos] Falha ao somar o painel:', error);
+    return res.status(500).json({ success: false, error: { code: 'SUMMARY_FAILED', message: 'Não foi possível somar os números agora.' } });
   }
 });
 

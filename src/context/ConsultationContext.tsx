@@ -7,6 +7,7 @@ import React, {
   useCallback,
 } from 'react';
 import { Consultant, ConsultationSession, ChatMessage, OracleType, FinancialTransaction } from '../types';
+import { dec } from '../utils/numeros';
 import { useAuth } from './AuthContext';
 import { INITIAL_CONSULTANTS } from '../data/mockData';
 import { auth } from '../firebase';
@@ -44,6 +45,7 @@ interface ConsultationContextType {
   message?: string;
 }>;
   addTransaction: (tx: FinancialTransaction) => void;
+  sairDaSala: (recarregar?: boolean) => void;
   updateConsultantStatus: (consultantId: string, status: 'online' | 'busy' | 'offline') => void;
   updateConsultantPrice: (consultantId: string, newPrice: number) => void;
 }
@@ -59,6 +61,8 @@ interface PersistedWalletTransaction {
   status?: FinancialTransaction['status'];
   createdAt?: string;
   reason?: string;
+  balanceBefore?: number;
+  balanceAfter?: number;
 }
 
 interface PersistedConsultationSession {
@@ -78,16 +82,6 @@ interface PersistedConsultationSession {
   status?: string;
   expiresAt?: string;
 }
-
-// Sample Tarot Cards for live draws in chat
-const TAROT_CARDS = [
-  { name: 'O Sol', meaning: 'Alegria, clareza, sucesso e vitalidade iluminando seus caminhos.', imageUrl: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&q=80&w=200' },
-  { name: 'A Estrela', meaning: 'Esperança, inspiração divina, cura espiritual e momentos de serenidade.', imageUrl: 'https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?auto=format&fit=crop&q=80&w=200' },
-  { name: 'O Imperador', meaning: 'Estrutura, liderança, solidez financeira e tomada de controle consciente.', imageUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&q=80&w=200' },
-  { name: 'A Sacerdotisa', meaning: 'Intuição aguçada, mistérios revelados, reflexão e sabedoria interior.', imageUrl: 'https://images.unsplash.com/photo-1515377905703-c4788e51af15?auto=format&fit=crop&q=80&w=200' },
-  { name: 'A Roda da Fortuna', meaning: 'Mudanças benéficas, virada de ciclo, sorte e novos rumos inevitáveis.', imageUrl: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&q=80&w=200' },
-  { name: 'Os Enamorados', meaning: 'Escolhas do coração, união harmônica, paixão e alinhamento de valores.', imageUrl: 'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&q=80&w=200' },
-];
 
 export const ConsultationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
@@ -128,8 +122,10 @@ export const ConsultationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
       const consultant = INITIAL_CONSULTANTS.find((item) => item.id === session.consultantId);
       const startedAt = new Date(String(session.startedAt || ''));
+      // O relógio do aparelho pode estar errado: a conta é feita pela hora do servidor
+      const atraso = Date.now() - (Date.parse(String(body.data?.agora || '')) || Date.now());
       const durationSeconds = Number.isFinite(startedAt.getTime())
-        ? Math.max(0, Math.floor((Date.now() - startedAt.getTime()) / 1000))
+        ? Math.max(0, Math.floor((Date.now() - atraso - startedAt.getTime()) / 1000))
         : 0;
       const messages = Array.isArray(session.messages) ? session.messages : [];
 
@@ -144,10 +140,11 @@ export const ConsultationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         mode: session.mode === 'video' ? 'video' : 'chat',
         status: session.status === 'requested' ? 'waiting' : 'active',
         expiresAt: typeof session.expiresAt === 'string' ? session.expiresAt : undefined,
-        autoEndsAt: typeof session.autoEndsAt === 'string' ? session.autoEndsAt : undefined,
+        autoEndsAt: typeof session.autoEndsAt === 'string' ? new Date(Date.parse(session.autoEndsAt) + atraso).toISOString() : undefined,
         startTime: Number.isFinite(startedAt.getTime())
-          ? startedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-          : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          ? startedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+          : new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+        inicioMs: Date.now() - durationSeconds * 1000,
         durationSeconds,
         pricePerMinute: Number(session.pricePerMinute || consultant?.pricePerMinute || 0),
         totalCost: 0,
@@ -180,7 +177,7 @@ export const ConsultationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         sessionStorage.setItem('oraculos_active_session', JSON.stringify(activeSession));
         localStorage.setItem('oraculos_active_session', JSON.stringify(activeSession));
       } catch {}
-    } else if (activeSession === null) {
+    } else {
       try {
         sessionStorage.removeItem('oraculos_active_session');
         localStorage.removeItem('oraculos_active_session');
@@ -188,20 +185,7 @@ export const ConsultationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
   }, [activeSession]);
 
-  const [consultants, setConsultants] = useState<Consultant[]>(() => {
-    // Read initial prices from localStorage if any
-    try {
-      const stored = localStorage.getItem('oraculos_consultant_prices');
-      if (stored) {
-        const overrides = JSON.parse(stored);
-        return INITIAL_CONSULTANTS.map((c) => ({
-          ...c,
-          pricePerMinute: overrides[c.id] !== undefined ? Number(overrides[c.id]) : c.pricePerMinute,
-        }));
-      }
-    } catch {}
-    return INITIAL_CONSULTANTS;
-  });
+  const [consultants, setConsultants] = useState<Consultant[]>(INITIAL_CONSULTANTS);
   const [pastSessions, setPastSessions] = useState<ConsultationSession[]>([]);
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
   const [isRechargeModalOpen, setIsRechargeModalOpen] = useState<boolean>(false);
@@ -247,13 +231,6 @@ export const ConsultationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     let cancelled = false;
     const loadPublicConsultants = async () => {
       try {
-        // Read local overrides saved by admin
-        let localPricingOverrides: Record<string, number> = {};
-        try {
-          const raw = localStorage.getItem('oraculos_consultant_prices');
-          if (raw) localPricingOverrides = JSON.parse(raw);
-        } catch {}
-
         const response = await fetch('/api/consultants/public');
         const body = await response.json().catch(() => ({}));
         if (cancelled) return;
@@ -327,11 +304,8 @@ const uniqueApproved = approved.filter(
   return merged
             .filter((profile) => settings[profile.id]?.active !== false)
             .map((profile) => {
-              const localOverride = localPricingOverrides[profile.id];
               const remoteSetting = settings[profile.id]?.pricePerMinute;
-              const finalPrice = typeof localOverride === 'number' && localOverride > 0
-                ? localOverride
-                : (remoteSetting !== undefined ? Number(remoteSetting) : profile.pricePerMinute);
+              const finalPrice = remoteSetting !== undefined ? Number(remoteSetting) : profile.pricePerMinute;
               return {
                 ...profile,
                 pricePerMinute: Number(finalPrice),
@@ -399,6 +373,10 @@ const uniqueApproved = approved.filter(
             userId: String(transaction.userId || user.id),
             userName: user.name,
             type: transaction.type || 'admin_adjustment',
+            // Entrou ou saiu? Vale o saldo antes e depois; sem ele, o tipo do lançamento
+            entrada: Number.isFinite(Number(transaction.balanceAfter)) && Number.isFinite(Number(transaction.balanceBefore))
+              ? Number(transaction.balanceAfter) >= Number(transaction.balanceBefore)
+              : !['consultation_debit', 'refund', 'payout'].includes(String(transaction.type)),
             amount: Number(
               transaction.minutes ?? transaction.amount ?? 0,
             ),
@@ -510,8 +488,9 @@ const isAutoEndInProgressRef = useRef(false);
             }
 
             const newDuration =
-              previousSession
-                .durationSeconds + 1;
+              previousSession.inicioMs
+                ? Math.max(0, Math.floor((Date.now() - previousSession.inicioMs) / 1000))
+                : previousSession.durationSeconds + 1;
 
             const currentMinutes =
               Math.max(
@@ -557,11 +536,20 @@ const isAutoEndInProgressRef = useRef(false);
 
   useEffect(() => {
     if (!activeSession?.autoEndsAt || activeSession.status !== 'active') return;
-    const timeout = window.setTimeout(() => {
+    let timeout = 0;
+    const acabou = () => {
       if (isAutoEndInProgressRef.current) return;
+      // Resposta no meio do caminho: a pessoa já pagou por ela, então ela chega inteira antes de fechar
+      if (isAutoReplyInProgressRef.current && Date.now() - Date.parse(activeSession.autoEndsAt!) < 120_000) {
+        timeout = window.setTimeout(acabou, 1000);
+        return;
+      }
       isAutoEndInProgressRef.current = true;
-      void endConsultation().finally(() => { isAutoEndInProgressRef.current = false; });
-    }, Math.max(0, Date.parse(activeSession.autoEndsAt) - Date.now()));
+      void endConsultation(undefined, undefined, true).then((fim) => {
+        if (!fim.success) timeout = window.setTimeout(acabou, 5000);
+      }).finally(() => { isAutoEndInProgressRef.current = false; });
+    };
+    timeout = window.setTimeout(acabou, Math.max(0, Date.parse(activeSession.autoEndsAt) - Date.now()));
     return () => window.clearTimeout(timeout);
   }, [activeSession?.id, activeSession?.status, activeSession?.autoEndsAt]);
 
@@ -594,7 +582,7 @@ const handleAutoReply = async (
     if (isVirtualAttendant) {
       const esperaId = `typing_espera_${Date.now()}`;
       const tirarEspera = () => setActiveSession((atual) => (atual ? { ...atual, messages: atual.messages.filter((m) => m.id !== esperaId) } : atual));
-      const hora = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const hora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
       // Quem espera precisa ver que o atendente está com o jogo na mão.
       setActiveSession((atual) => (atual && atual.status === 'active'
         ? { ...atual, messages: [...atual.messages, { id: esperaId, senderId: activeSession.consultantId, senderName: activeSession.consultantName, text: 'Digitando...', timestamp: hora() }] }
@@ -801,8 +789,7 @@ const chunk =
 
   timestamp:
     new Date()
-      .toLocaleTimeString(
-        [],
+      .toLocaleTimeString('pt-BR',
         {
           hour: '2-digit',
           minute: '2-digit',
@@ -930,8 +917,7 @@ window.clearInterval(
 
       timestamp:
         new Date()
-          .toLocaleTimeString(
-            [],
+          .toLocaleTimeString('pt-BR',
             {
               hour: '2-digit',
               minute: '2-digit',
@@ -1063,6 +1049,7 @@ let serverPricePerMinute = effectivePrice;
 let serverStartedAt = new Date().toISOString();
 let serverSessionStatus: 'active' | 'waiting' = 'active';
 let serverExpiresAt = '';
+let serverAutoEndsAt: string | undefined;
 
 if (!firebaseUser) {
   return {
@@ -1122,6 +1109,8 @@ try {
   ) {
     serverStartedAt = body.data.startedAt;
   }
+  const duraMs = Date.parse(String(body.data?.autoEndsAt || '')) - Date.parse(String(body.data?.startedAt || ''));
+  if (Number.isFinite(duraMs)) serverAutoEndsAt = new Date(Date.now() + duraMs).toISOString();
   if (body.data?.status === 'requested') {
     serverSessionStatus = 'waiting';
     serverExpiresAt = String(body.data?.expiresAt || '');
@@ -1149,10 +1138,10 @@ const initialMessage: ChatMessage = {
 
 text: serverSessionStatus === 'waiting'
   ? `Solicitação enviada para ${consultant.name}. Aguarde o profissional aceitar. Nenhum minuto será consumido antes do aceite.`
-  : `Conexão espiritual iniciada com ${consultant.name}. Atendimento por ${mode === 'chat' ? 'chat' : 'chamada de vídeo'}. Consumo: ${serverPricePerMinute.toFixed(2)} min do saldo por minuto de atendimento.`,
+  : `Conexão espiritual iniciada com ${consultant.name}. Atendimento por ${mode === 'chat' ? 'chat' : 'chamada de vídeo'}. Consumo: ${dec(serverPricePerMinute)} min do saldo por minuto de atendimento.`,
 
 
-timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
       isSystem: true,
     };
 
@@ -1167,7 +1156,7 @@ timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit
         )?.greeting,
         oraculo: String(oracle),
       }),
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
     };
 
     const newSession: ConsultationSession = {
@@ -1183,13 +1172,14 @@ timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit
       startTime:
   new Date(
     serverStartedAt,
-  ).toLocaleTimeString(
-    [],
+  ).toLocaleTimeString('pt-BR',
     {
       hour: '2-digit',
       minute: '2-digit',
     },
   ),
+      inicioMs: Date.now(),
+      autoEndsAt: serverAutoEndsAt,
       durationSeconds: 0,
       pricePerMinute:
   serverPricePerMinute,
@@ -1259,8 +1249,7 @@ const sendMessage = (text: string): boolean => {
 
     timestamp:
       new Date()
-        .toLocaleTimeString(
-          [],
+        .toLocaleTimeString('pt-BR',
           {
             hour: '2-digit',
             minute: '2-digit',
@@ -1370,6 +1359,7 @@ const sendMessage = (text: string): boolean => {
 const endConsultation = async (
   rating?: number,
   reviewText?: string,
+  fimDoSaldo = false,
 ): Promise<{
   success: boolean;
   message?: string;
@@ -1614,8 +1604,7 @@ const endConsultation = async (
 
       endTime:
         safeProcessedAtDate
-          .toLocaleTimeString(
-            [],
+          .toLocaleTimeString('pt-BR',
             {
               hour: '2-digit',
               minute: '2-digit',
@@ -1672,7 +1661,7 @@ const endConsultation = async (
 
       date:
         safeProcessedAtDate
-          .toLocaleString(),
+          .toLocaleString('pt-BR'),
 
       description:
         cappedByBalance
@@ -1680,46 +1669,9 @@ const endConsultation = async (
           : `Atendimento (${serverDurationMinutes} min) com ${sessionToFinish.consultantName}`,
     };
 
-    const creditTx:
-      FinancialTransaction = {
-      id:
-        `tx_cred_${transactionId}`,
-
-      userId:
-        sessionToFinish
-          .consultantId,
-
-      userName:
-        sessionToFinish
-          .consultantName,
-
-      type:
-        'consultation_credit',
-
-      amount:
-        consultantEarnings,
-
-      method:
-        'wallet_balance',
-
-      status:
-        'completed',
-
-      date:
-        safeProcessedAtDate
-          .toLocaleString(),
-
-      description:
-        `Comissão (${(
-          consultantShareRate *
-          100
-        ).toFixed(0)}%) consulta ${sessionToFinish.clientName}`,
-    };
-
     setTransactions(
       (previous) => [
         debitTx,
-        creditTx,
         ...previous,
       ],
     );
@@ -1801,6 +1753,18 @@ const endConsultation = async (
         ),
     );
 
+    if (fimDoSaldo) {
+      // A sala fica aberta para a pessoa ler tudo com calma; já não gasta nada
+      setActiveSession((atual) => (atual && atual.id === sessionToFinish.id
+        ? { ...completedSession, messages: [...atual.messages, {
+            id: `fim_${Date.now()}`, senderId: 'system', senderName: 'Bruxo São Cipriano Oráculos', isSystem: true,
+            timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+            text: 'O seu saldo de minutos terminou e a consulta foi encerrada. Leia tudo com calma: nada mais está sendo gasto.',
+          }] }
+        : atual));
+      return { success: true };
+    }
+
     setActiveSession(null);
 
     /*
@@ -1845,6 +1809,12 @@ const endConsultation = async (
   ]);
 };
 
+  /** Sai da sala depois do fim do saldo. */
+  const sairDaSala = (recarregar = false) => {
+    setActiveSession(null);
+    if (recarregar) setIsRechargeModalOpen(true);
+  };
+
   const updateConsultantStatus = (consultantId: string, status: 'online' | 'busy' | 'offline') => {
     setConsultants((prev) =>
       prev.map((c) => (c.id === consultantId ? { ...c, status } : c))
@@ -1872,6 +1842,7 @@ const endConsultation = async (
         drawOracleCard,
         endConsultation,
         addTransaction,
+        sairDaSala,
         updateConsultantStatus,
         updateConsultantPrice,
       }}

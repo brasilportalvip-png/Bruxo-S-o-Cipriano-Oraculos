@@ -152,7 +152,7 @@ export function oracleBookQuestions(raw: OracleRawResult, question: string): Boo
     support.push(chapterOf('Os planetas (os astros) o que representa domicílio exaltação exílio queda', /^Os planetas/i, 2));
   }
   if (raw.buziosSegundaCaida) list.push(...oracleBookQuestions({ buzios: raw.buziosSegundaCaida }, ''));
-  if (raw.ifa) list.push({ query: `O que ${raw.ifa.name} diz na consulta`, names: [raw.ifa.name], wholeChapter: true, take: 7 });
+  if (raw.ifa) list.push({ query: `O que ${raw.ifa.name} diz na consulta`, names: [raw.ifa.name], wholeChapter: true, take: 12 });
   if (raw.ceu) {
     list.push({ query: `${raw.ceu.phase} fase da Lua o que se faz`, names: [raw.ceu.phase], topic: /fases da lua/i, take: 1 });
     list.push({ query: `Lua em ${raw.ceu.moonSign} como sente o que a acalma signo Sol Ascendente`, names: [raw.ceu.moonSign], topic: /lua e o ascendente|lua em cada signo|lua nos signos/i, take: 1 });
@@ -206,6 +206,9 @@ const lineStart = (line: string) => bare(line.replace(/^[\s•*–-]*/, '').repl
 
 const CHAPTER_PARTS = [/resumo/i, /diz na consulta|na consulta/i, /^abertura$|natureza/i, /itan|hist[oó]ria/i, /trabalhos?\b|^(\d+\.\s)?eb[oó]/i, /preceito/i];
 
+/** O que o odù diz, os ebós e as proibições vão inteiros: no livro ocupam até três trechos. */
+const PARTES_INTEIRAS = new Set([1, 4, 5]);
+
 /** Acha o capítulo com o nome exato e devolve as partes que servem para uma consulta. */
 async function chapterPassages(hits: RagSearchHit[], q: BookQuestion): Promise<Passage[]> {
   const names = (q.names || []).map(bare);
@@ -236,7 +239,7 @@ async function chapterPassages(hits: RagSearchHit[], q: BookQuestion): Promise<P
   while (to < around.length - 1 && after(around[to + 1])) to++;
   const chapter = around.slice(from, to + 1);
   const titleOf = (c: { chapter: string; section: string }) => (numbered(c.chapter) ? c.chapter.replace(/^\d+(-\w)?\.\s/, '') : c.section);
-  const picked = CHAPTER_PARTS.flatMap((part, i) => chapter.filter((c) => part.test(titleOf(c))).slice(0, i === 1 ? 2 : 1));
+  const picked = CHAPTER_PARTS.flatMap((part, i) => chapter.filter((c) => part.test(titleOf(c))).slice(0, PARTES_INTEIRAS.has(i) ? 3 : 1));
   return [...new Set(picked)]
     .map((c) => ({
       chunkId: c.chunkId,
