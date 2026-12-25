@@ -1,3 +1,4 @@
+import { semear } from '../sorteio.js';
 /**
  * ORÁCULO DE SÃO CIPRIANO
  *
@@ -181,7 +182,7 @@ export const SIGNIFICADOS_CRUZADA: TabelaNumerica = {
   espadas: {
     as: s('Paixão', 'Paixão (amor intenso ou sofrimento)'),
     '2': s('Correspondência', 'Cartas, mensagens', 'fonte'),
-    '3': s('Localidade', 'Um lugar, mudança de lugar'),
+    '3': s('Lealdade', 'Lealdade'),
     '4': s('No lar', 'Em casa, na família'),
     '5': s('Enredo', 'Intriga, fofoca, armação', 'fonte'),
     '6': s('Brevidade', 'Rapidez, em breve', 'fonte'),
@@ -194,7 +195,7 @@ export const SIGNIFICADOS_CRUZADA: TabelaNumerica = {
     '4': s('Apartamento', 'Separação, afastamento', 'fonte',
       "No português antigo 'apartamento' quer dizer separação, não imóvel."),
     '5': s('Sedução', 'Sedução'),
-    '6': s('Fortuna', 'Sorte, fortuna'),
+    '6': s('Fraca fortuna', 'Pouca sorte, pouco dinheiro'),
     '7': s('Riqueza', 'Riqueza'),
   },
   paus: {
@@ -231,6 +232,8 @@ export function significadoCarta(sistema: SistemaCipriano, carta: Pick<CartaCipr
   const base = FIGURAS_CRUZADA[valor];
   if (naipe === 'ouros' && valor === 'dama') return { ...base, atual: 'Esta mulher (a consulente)' };
   if (naipe === 'ouros' && valor === 'rei') return { ...base, atual: 'Este homem (de quem se quer saber)' };
+  if (naipe === 'espadas' && valor === 'dama') return s('Uma rival', 'Uma rival (ou uma mulher de quem se suspeita)', 'fonte');
+  if (naipe === 'copas' && valor === 'valete') return s('Esta pessoa: um intermediário, homem ou mulher', 'Alguém que está no meio da história', 'fonte');
   return base;
 }
 
@@ -304,15 +307,12 @@ function normalizar(texto: string): string {
   return String(texto || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 }
 
-function somaTexto(texto: string): number {
-  return Array.from(String(texto || '')).reduce((total, c, i) => total + c.charCodeAt(0) * (i + 1), 0);
-}
-
 function gerarSemente(input: SaoCiprianoInput): number {
-  const nome = normalizar(input.fullName).replace(/[^a-z]/g, '');
-  const nascimento = String(input.birthDate || '').replace(/\D/g, '');
-  const pergunta = normalizar(input.question || '');
-  return (somaTexto(nome) + somaTexto(nascimento) * 3 + somaTexto(pergunta) * 7 + nome.length * 11) >>> 0;
+  return semear(
+    normalizar(input.fullName).replace(/[^a-z]/g, ''),
+    String(input.birthDate || '').replace(/\D/g, ''),
+    normalizar(input.question || ''),
+  );
 }
 
 /** Gerador pseudoaleatório determinístico (mulberry32). */

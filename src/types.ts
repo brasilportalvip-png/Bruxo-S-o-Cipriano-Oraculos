@@ -148,6 +148,8 @@ consultantEarnings: number;
   ratingGiven?: number;
   reviewText?: string;
   messages: ChatMessage[];
+  /** O jogo que está na mesa; volta ao servidor para a conversa continuar nele. */
+  jogo?: unknown;
 }
 
 export interface ConsultationFinancialRecord {

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { FaixaDoLivro } from '../BookOffer';
 import {
   Search,
   Sparkles,
@@ -271,6 +272,8 @@ export const ConsultantShowcase: React.FC<Props> = ({
           </motion.div>
         </div>
       </section>
+
+      <FaixaDoLivro />
 
       {/* Advanced Filter & Search Hub */}
       <div className="space-y-4" id="advanced-search-hub">
@@ -650,7 +653,7 @@ export const ConsultantShowcase: React.FC<Props> = ({
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
             <span>
               Mostrando <strong className="text-white">{filteredConsultants.length}</strong> de{' '}
-              <strong className="text-white">{consultants.length}</strong> oraculistas credenciados
+              <strong className="text-white">{consultants.length}</strong> oraculistas
             </span>
           </div>
 

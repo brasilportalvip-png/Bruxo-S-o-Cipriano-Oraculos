@@ -40,6 +40,11 @@ https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas/c4
 https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas/c5
 https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas/c6
 https://bruxo-s-o-cipriano-oraculos.vercel.app/blog
+https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/significado-das-runas
+https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/significado-dos-odus-jogo-de-buzios
+https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/oracao-de-sao-cipriano
+https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/cartas-de-sao-cipriano-significado
+https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/quem-foi-sao-cipriano
 https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/vou-conseguir-o-emprego-tarot
 https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/numerologia-do-nome-como-calcular
 https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/como-descobrir-meu-orixa
@@ -60,3 +65,4 @@ https://bruxo-s-o-cipriano-oraculos.vercel.app/termos
 https://bruxo-s-o-cipriano-oraculos.vercel.app/privacidade
 https://bruxo-s-o-cipriano-oraculos.vercel.app/cookies
 https://bruxo-s-o-cipriano-oraculos.vercel.app/reembolso
+https://bruxo-s-o-cipriano-oraculos.vercel.app/excluir-conta

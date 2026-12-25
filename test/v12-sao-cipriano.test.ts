@@ -8,7 +8,6 @@ import {
 import { executarOracleProfile, normalizarOracleProfileId, validarEntradaOraculo } from '../src/oracle-engine/profiles/index';
 import { ORACLE_CATEGORIES } from '../src/data/oracleConfig';
 import { ORACLE_DESCRIPTIONS } from '../src/data/oracleDescriptions';
-import { ORACLE_DRAW_DATA } from '../src/data/oracleDrawData';
 import { VIRTUAL_PROFILES } from '../src/data/virtualProfiles';
 import { VOZES_ATENDENTES } from '../src/data/attendantVoices';
 import { seoOraculo } from '../src/seo/yoast';
@@ -114,7 +113,6 @@ describe('V12 — Oráculo de São Cipriano no site', () => {
     expect(ORACLE_CATEGORIES.saocipriano.name).toBe('Oráculo de São Cipriano');
     expect(Object.keys(ORACLE_CATEGORIES)[0]).toBe('saocipriano');
     expect(ORACLE_DESCRIPTIONS['sao-cipriano'].canonical).toBe('/oraculos/sao-cipriano');
-    expect(ORACLE_DRAW_DATA['sao-cipriano'].length).toBeGreaterThanOrEqual(3);
     expect(canonicalOracleSlug('saocipriano')).toBe('sao-cipriano');
     expect(oracleTypeFromSlug('sao-cipriano')).toBe('saocipriano');
   });

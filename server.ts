@@ -7,12 +7,20 @@ import {
   validarEntradaOraculo,
   normalizarOracleProfileId,
 } from './src/oracle-engine/index.js';
-import { montarContextoConsulta } from './src/oracle-engine/engine/consultationContext.js';
+import { blocoDaMesa, prepararConsulta, type ConsultaPronta } from './serverlib/livro/consulta.js';
+import { lerJogoGuardado } from './serverlib/livro/turno.js';
+import { parseAndValidateDate } from './src/utils/dateNormalizer.js';
+import { abrirMesa } from './serverlib/livro/mesa.js';
+import { writingTime } from './serverlib/services/bookContextService.js';
+import { escreverLeitura, LeituraIndisponivel } from './serverlib/services/geminiService.js';
 import { blindarLinguagemOracular } from './src/oracle-engine/engine/languageGuard.js';
+import { cerebroHandler } from './serverlib/cerebro.js';
+import { ligarBanco } from './serverlib/_firebaseAdmin.js';
 import { obterVozAtendente, formatarVozParaPrompt } from './src/data/attendantVoices.js';
 import { formatarConhecimentoDoSite } from './src/data/siteKnowledge.js';
 import { getActivePackages, DEFAULT_MINUTE_PACKAGES } from './server/modules/minutes/packages.js';
 import { getSpecialPlan, specialReference } from './src/data/specialPlans.js';
+import { gerarPaginasPublicas, gerarSitemaps } from './src/seo/paginasPublicas.js';
 import { SPECIAL_ORDERS, applySpecialPayment, isSpecialPayment } from './server/modules/special/specialPlanService.js';
 import {
   buildCouponIdentityKeys,
@@ -222,6 +230,17 @@ app.use(
 );
 
 app.set('trust proxy', 1);
+
+// Cérebro (livro da casa): só o administrador. Fica antes do leitor de 2 MB e do escudo porque o
+// livro vai em partes de até 2,5 MB, uma atrás da outra; a trava de administrador vem antes de tudo.
+app.all(
+  '/api/rag',
+  (req: Request, res: Response, next: NextFunction) => requireAdmin[0](req as AuthenticatedRequest, res, next),
+  (req: Request, res: Response, next: NextFunction) => requireAdmin[1](req as AuthenticatedRequest, res, next),
+  express.json({ limit: '4.5mb' }),
+  (req: Request, res: Response) => void cerebroHandler(req, res),
+);
+
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
@@ -304,6 +323,7 @@ try {
   adminDb.settings({
     ignoreUndefinedProperties: true,
   });
+  ligarBanco(adminDb);
     firebaseAdminInitialized = true;
 
     console.log(
@@ -1172,54 +1192,8 @@ const GEMINI_MODELS = [
     models.indexOf(model) === index,
 );
 
-const readPositiveIntegerEnv = (
-  variableName: string,
-  defaultValue: number,
-  minimumValue = 1,
-): number => {
-  const parsedValue = Number(
-    process.env[variableName],
-  );
-
-  if (
-    !Number.isInteger(parsedValue) ||
-    parsedValue < minimumValue
-  ) {
-    return defaultValue;
-  }
-
-  return parsedValue;
-};
-
-const GEMINI_MODEL_TIMEOUT_MS =
-  readPositiveIntegerEnv(
-    'GEMINI_MODEL_TIMEOUT_MS',
-    2000,
-    1000,
-  );
-
-const GEMINI_MAX_OUTPUT_TOKENS =
-  readPositiveIntegerEnv(
-    'GEMINI_MAX_OUTPUT_TOKENS',
-    1024,
-    128,
-  );
-
-const configuredGeminiMaxRetries =
-  readPositiveIntegerEnv(
-    'GEMINI_MAX_RETRIES',
-    GEMINI_MODELS.length,
-    1,
-  );
-
-const GEMINI_MAX_RETRIES = Math.min(
-  configuredGeminiMaxRetries,
-  GEMINI_MODELS.length,
-);
-
-
-
-
+/** A mensagem de quando nenhum modelo respondeu ou o livro não abriu a tempo. */
+const SEM_RESPOSTA_AGORA = 'A resposta não chegou desta vez. Mande a mensagem de novo, por favor.';
 
 const getGeminiClient = () => {
   const apiKey =
@@ -1525,161 +1499,12 @@ const sendXmlFileOrFallback = (res: Response, filePath: string, fallbackXml: str
   return res.send(fallbackXml);
 };
 
-app.get(['/sitemap.xml', '/sitemap_index.xml'], (_req: Request, res: Response) => {
-  sendXmlFileOrFallback(
-    res,
-    'public/sitemap.xml',
-    `<?xml version="1.0" encoding="UTF-8"?>
-<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <sitemap><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/sitemap-static.xml</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod></sitemap>
-  <sitemap><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/sitemap-oraculos.xml</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod></sitemap>
-  <sitemap><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/sitemap-especialistas.xml</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod></sitemap>
-  <sitemap><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/sitemap-blog.xml</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod></sitemap>
-</sitemapindex>`
-  );
-});
-
-app.get('/sitemap-static.xml', (_req: Request, res: Response) => {
-  sendXmlFileOrFallback(
-    res,
-    'public/sitemap-static.xml',
-    `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/oraculos</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/como-funciona</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/trabalhe-conosco</loc><lastmod>2026-08-31T00:00:00+00:00</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/blog</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/suporte</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/termos</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>yearly</changefreq><priority>0.5</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/privacidade</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>yearly</changefreq><priority>0.5</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/cookies</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>yearly</changefreq><priority>0.4</priority></url>
-</urlset>`
-  );
-});
-
-app.get('/sitemap-oraculos.xml', (_req: Request, res: Response) => {
-  sendXmlFileOrFallback(
-    res,
-    'public/sitemap-oraculos.xml',
-    `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/oraculos/tarot</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/oraculos/baralho-cigano</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/oraculos/astrologia</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/oraculos/numerologia</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/oraculos/buzios</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/oraculos/ifa</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/oraculos/runas</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/oraculos/i-ching</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/oraculos/cristais</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/oraculos/mesa-radionica</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/oraculos/sao-cipriano</loc><lastmod>2026-11-07T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
-</urlset>`
-  );
-});
-
-app.get('/sitemap-especialistas.xml', (_req: Request, res: Response) => {
-  sendXmlFileOrFallback(
-    res,
-    'public/sitemap-especialistas.xml',
-    `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas/c1</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas/c2</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas/c3</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas/c4</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas/c5</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas/c6</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas/v-tarot</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas/v-cigano</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas/v-astrologia</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas/v-numerologia</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas/v-buzios</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas/v-ifa</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas/v-runas</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas/v-iching</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas/v-cristais</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/especialistas/v-mesaradionica</loc><lastmod>2026-08-14T00:00:00+00:00</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
-</urlset>`
-  );
-});
-
-app.get('/sitemap-blog.xml', (_req: Request, res: Response) => {
-  sendXmlFileOrFallback(
-    res,
-    'public/sitemap-blog.xml',
-    `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
-  <url>
-    <loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/blog</loc>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/portal-do-tarot-2026</loc>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
-    <image:image>
-      <image:loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/tarot-arcanos.svg</image:loc>
-      <image:title>O Portal do Tarot em 2026: Entenda o Significado dos Arcanos Regentes</image:title>
-      <image:caption>Previsões e arquétipos dos Arcanos do Tarot para 2026 com consultas ao vivo no Bruxo São Cipriano Oráculos</image:caption>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/baralho-cigano-vs-tarot</loc>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/baralho-cigano.svg</image:loc>
-      <image:title>Baralho Cigano x Tarot Tradicional: Qual é a Diferença?</image:title>
-      <image:caption>Guia definitivo para escolher entre Baralho Cigano Lenormand e Tarot Tradicional</image:caption>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/mesa-radionica-quantica</loc>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/mesa-radionica.svg</image:loc>
-      <image:title>Mesa Radiônica Quântica: Como Funciona a Limpeza Energética?</image:title>
-      <image:caption>Desbloqueio de prosperidade e alinhamento de chakras com radiestesia quântica</image:caption>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/jogo-de-buzios-caminhos-orixas</loc>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/jogo-buzios.svg</image:loc>
-      <image:title>Jogo de Búzios Online: O que os Orixás Revelam Sobre Seus Caminhos</image:title>
-      <image:caption>Como funciona a leitura dos 16 búzios sagrados (Merindilogun) e abertura de caminhos</image:caption>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/mapa-astral-revolucao-solar-guia</loc>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/astrologia-mapa.svg</image:loc>
-      <image:title>Mapa Astral e Revolução Solar: Como Prever Tendências do Seu Ano</image:title>
-      <image:caption>Descubra como os trânsitos astrológicos e casas zodiacais apontam as melhores decisões</image:caption>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/limpeza-espiritual-banhos-ervas-protecao</loc>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://bruxo-s-o-cipriano-oraculos.vercel.app/blog/limpeza-espiritual.svg</image:loc>
-      <image:title>Limpeza Espiritual e Banhos de Ervas: Guia Completo para Blindar sua Energia</image:title>
-      <image:caption>Receitas consagradas e orientações mediúnicas para banimento de inveja e atração de prosperidade</image:caption>
-    </image:image>
-  </url>
-</urlset>`
-  );
-});
+// Reserva dos sitemaps: sai da mesma lista de páginas que gera os arquivos de public/.
+for (const nome of ['sitemap.xml', 'sitemap-static.xml', 'sitemap-oraculos.xml', 'sitemap-especialistas.xml', 'sitemap-blog.xml']) {
+  app.get(nome === 'sitemap.xml' ? ['/sitemap.xml', '/sitemap_index.xml'] : `/${nome}`, (_req: Request, res: Response) => {
+    sendXmlFileOrFallback(res, `public/${nome}`, gerarSitemaps(gerarPaginasPublicas())[nome]);
+  });
+}
 
 app.get('/robots.txt', (_req: Request, res: Response) => {
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
@@ -6718,22 +6543,26 @@ app.post(
     const profileBirthDate = String(userProfile?.birthDate || '').trim();
 
     // 7. Contexto completo: dados natal + momento da consulta + dia do acontecimento + outras pessoas
-    const contextoConsulta = montarContextoConsulta({
-      oracleId: normalizedOracleId,
-      pergunta: cleanUserQuestion,
+    const inicioDoPedido = Date.now();
+    const consulta = await prepararConsulta({
+      oraculo: normalizedOracleId,
+      mensagem: cleanUserQuestion,
       consulente: {
         nomeCompleto: profileFullName,
         dataNascimento: profileBirthDate,
         horaNascimento: userProfile?.birthTime,
         cidade: userProfile?.city,
       },
+      // Aprofunda a mesa que já está aberta no chat; sem ela, abre uma.
+      guardado: lerJogoGuardado((req.body as { jogo?: unknown })?.jogo, normalizedOracleId),
+      textosDaPessoa: [],
       fusoHorario: typeof (req.body as { timezone?: unknown })?.timezone === 'string'
         ? String((req.body as { timezone?: string }).timezone)
         : undefined,
-      aleatorio: crypto.randomInt(0, 1_000_000_000),
+      sorte: crypto.randomInt(0, 1_000_000_000),
+      sempreLe: true,
     });
-
-    const oracleProfileSummary = contextoConsulta.resumoOraculoConsulente;
+    const contextoConsulta = consulta.contexto;
 
     const consultantProfileForVoice = consultantAuthResult?.resolvedConsultantId
       ? VIRTUAL_PROFILES.find((p) => p.id === consultantAuthResult?.resolvedConsultantId)
@@ -6744,7 +6573,7 @@ app.post(
 
     const systemInstruction = `Você é um mestre oraculista especializado no oráculo ${normalizedOracleId}, atendendo no Bruxo São Cipriano Oráculos.
 Suas respostas são profundas, éticas, acolhedoras e espiritualmente elevadas, com a autoridade de quem está vendo o jogo na mesa.
-Idioma: Português do Brasil. Formato: texto humano e fluido (Markdown leve, sem relatório).
+Idioma: Português do Brasil. Formato: texto humano e fluido, sem relatório.
 
 ${contextoConsulta.regrasDeLeitura}
 ${voiceBlock ? `\n${voiceBlock}` : ''}`;
@@ -6752,9 +6581,6 @@ ${voiceBlock ? `\n${voiceBlock}` : ''}`;
     const prompt = `
 Consulte o oráculo:
 ${normalizedOracleId}
-
-Carta ou símbolo informado pela interface:
-${cardOrSymbol || 'Tiragem geral'}
 
 Pergunta do consulente:
 ${cleanUserQuestion}
@@ -6770,8 +6596,7 @@ Horário de nascimento: ${userProfile?.birthTime || 'não informado'}
 ${contextoConsulta.blocoPrompt}
 
 RESULTADO INTERNO DO PERFIL ORACULAR:
-(o jogo aberto agora para o consulente — dados natal + momento desta consulta)
-${oracleProfileSummary}
+${blocoDaMesa(consulta, normalizedOracleId)}
 
 INSTRUÇÕES DE INTERPRETAÇÃO:
 - O jogo acima é a base da resposta. Não contradiga cartas, símbolos, números, Odùs, runas ou hexagramas apresentados.
@@ -6781,28 +6606,15 @@ INSTRUÇÕES DE INTERPRETAÇÃO:
 - Preserve o livre-arbítrio, sem promessas absolutas.
 `.trim();
 
-    // 8. Atomic Gemini Execution (Exactly 1 call, no hidden retry loops or switches to generic prompt)
-    const modelToUse = GEMINI_MODELS[0] || 'gemini-2.5-flash';
-    const controller = new AbortController();
-    const timeoutHandle = setTimeout(() => {
-      controller.abort(new Error('GEMINI_ORACLE_TIMEOUT'));
-    }, GEMINI_MODEL_TIMEOUT_MS);
-
+    // 8. Escreve a leitura: texto inteiro ou nada, com troca de modelo se um falhar
     try {
-      const response = await ai.models.generateContent({
-        model: modelToUse,
-        contents: prompt,
-        config: {
-          systemInstruction,
-          maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
-          abortSignal: controller.signal,
-          httpOptions: {
-            timeout: GEMINI_MODEL_TIMEOUT_MS,
-          },
-        },
+      const { texto: rawText, modelo: modelToUse } = await escreverLeitura({
+        ai,
+        systemInstruction,
+        prompt,
+        maxTokens: 2500,
+        tempoTotalMs: writingTime(inicioDoPedido),
       });
-
-      const rawText = String(response.text || '').trim();
       const sanitizedOutput = blindarLinguagemOracular(
         rawText.replace(/<script.*?>.*?<\/script>/gi, ''),
       ).trim();
@@ -6835,6 +6647,7 @@ INSTRUÇÕES DE INTERPRETAÇÃO:
       return res.json({
         success: true,
         data: {
+          jogo: consulta.jogo,
           interpretation: sanitizedOutput,
           oracleType,
           normalizedOracleId,
@@ -6860,27 +6673,12 @@ INSTRUÇÕES DE INTERPRETAÇÃO:
           },
         },
       });
-    } catch (geminiError: any) {
-      console.error('[Bruxo São Cipriano Oráculos] Erro atômico na execução Gemini:', geminiError?.message || geminiError);
-
-      const isTimeout =
-        controller.signal.aborted ||
-        geminiError?.name === 'AbortError' ||
-        geminiError?.message === 'GEMINI_ORACLE_TIMEOUT';
-
-      const statusCode = isTimeout ? 504 : 502;
-
-      return res.status(statusCode).json({
+    } catch (erroDaEscrita: unknown) {
+      if (!(erroDaEscrita instanceof LeituraIndisponivel)) throw erroDaEscrita;
+      return res.status(502).json({
         success: false,
-        error: {
-          code: 'GEMINI_EXECUTION_FAILED',
-          message: isTimeout
-            ? 'Tempo limite de resposta excedido na consulta ao Gemini.'
-            : 'Não foi possível concluir a interpretação agora. Tente novamente em instantes.',
-        },
+        error: { code: 'GEMINI_EXECUTION_FAILED', message: SEM_RESPOSTA_AGORA },
       });
-    } finally {
-      clearTimeout(timeoutHandle);
     }
   } catch (error: unknown) {
     const candidateError = error as {
@@ -6923,6 +6721,24 @@ INSTRUÇÕES DE INTERPRETAÇÃO:
 
 
 
+
+/** O botão de jogar, na consulta com profissional: abre um jogo de verdade e devolve o que saiu. */
+app.post('/api/oracle/open-table', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  const oraculo = normalizarOracleProfileId(String(req.body?.oracleType || ''));
+  if (!oraculo) return res.status(400).json({ success: false, error: { code: 'INVALID_ORACLE', message: 'Este oráculo não existe.' } });
+  try {
+    const { isoDate } = parseAndValidateDate(String(req.body?.birthDate || ''));
+    const nome = String(req.body?.fullName || '').trim().slice(0, 120);
+    if (!nome) throw new Error('SEM_NOME');
+    const hora = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(req.body?.birthTime || '')) ? String(req.body.birthTime) : undefined;
+    const resultado = executarOracleProfile(oraculo, {
+      fullName: nome, birthDate: isoDate, birthTime: hora, question: 'jogo aberto na consulta', drawKey: String(crypto.randomInt(0, 1_000_000_000)),
+    });
+    return res.json({ success: true, data: { table: abrirMesa(oraculo, resultado, { nome, nascimento: isoDate, hora }, new Date().getFullYear()).texto } });
+  } catch {
+    return res.status(422).json({ success: false, error: { code: 'ORACLE_INPUT_INCOMPLETE', message: 'Para abrir o jogo, complete seu nome e sua data de nascimento em Minha conta.' } });
+  }
+});
 
 // Virtual Attendant Conversational Endpoint (Etapa B & C Engine)
 app.post('/api/ai/virtual-attendant-chat', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
@@ -6997,19 +6813,52 @@ app.post('/api/ai/virtual-attendant-chat', requireAuth, async (req: Authenticate
     ).trim();
     const profileBirthDate = String(userProfile?.birthDate || '').trim();
 
-    const contextoConsulta = montarContextoConsulta({
-      oracleId: normalizedOracleId,
-      pergunta: cleanMessage,
-      consulente: {
-        nomeCompleto: profileFullName,
-        dataNascimento: profileBirthDate,
-        horaNascimento: userProfile?.doesNotKnowBirthTime ? null : userProfile?.birthTime,
-        cidade: userProfile?.city,
-      },
-      fusoHorario: typeof req.body?.timezone === 'string' ? req.body.timezone : undefined,
-      aleatorio: crypto.randomInt(0, 1_000_000_000),
-    });
-    const oracleProfileSummary = contextoConsulta.resumoOraculoConsulente;
+    // Só conversa quem tem consulta aberta com este atendente: o tempo dela é o que paga a leitura.
+    if (adminDb && req.user?.role !== 'admin' && req.user?.role !== 'superadmin') {
+      const pessoa = adminDb.collection('users').doc(userId);
+      const aberta = String((await pessoa.get()).data()?.activeConsultationId || '').trim();
+      const sessao = aberta ? (await pessoa.collection('consultationSessions').doc(aberta).get()).data() : null;
+      if (sessao?.status !== 'active' || sessao.consultantId !== attendant.id) {
+        return res.status(403).json({
+          success: false,
+          error: { code: 'NO_ACTIVE_CONSULTATION', message: `Esta consulta já terminou. Abra uma nova consulta com ${attendant.name} para continuar.` },
+        });
+      }
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      return res.status(503).json({
+        success: false,
+        error: { code: 'GEMINI_UNAVAILABLE', message: SEM_RESPOSTA_AGORA },
+      });
+    }
+
+    const historico: any[] = Array.isArray(chatHistory) ? chatHistory.filter((m: any) => m && !m.isSystem && typeof m.text === 'string') : [];
+    const daPessoa = historico.filter((m: any) => String(m.senderId || '') === String(userId));
+
+    const inicioDoPedido = Date.now();
+    let consulta: ConsultaPronta;
+    try {
+      consulta = await prepararConsulta({
+        oraculo: normalizedOracleId,
+        mensagem: cleanMessage,
+        consulente: {
+          nomeCompleto: profileFullName,
+          dataNascimento: profileBirthDate,
+          horaNascimento: userProfile?.doesNotKnowBirthTime ? null : userProfile?.birthTime,
+          cidade: userProfile?.city,
+        },
+        guardado: lerJogoGuardado(req.body?.jogo, normalizedOracleId),
+        textosDaPessoa: daPessoa.map((m: any) => m.text.slice(0, 500)),
+        fusoHorario: typeof req.body?.timezone === 'string' ? req.body.timezone : undefined,
+        sorte: crypto.randomInt(0, 1_000_000_000),
+      });
+    } catch (erro) {
+      if (!(erro instanceof Error) || erro.message !== 'BOOK_UNAVAILABLE') throw erro;
+      return res.status(503).json({ success: false, error: { code: 'BOOK_UNAVAILABLE', message: SEM_RESPOSTA_AGORA } });
+    }
+    const contextoConsulta = consulta.contexto;
 
     // Classificação de intenção (agora diferencia sociedade, emprego, família, contratação...)
     let classifiedIntent: ConsultationIntent = 'general_conversation';
@@ -7034,27 +6883,15 @@ app.post('/api/ai/virtual-attendant-chat', requireAuth, async (req: Authenticate
     const thirdPersonName: string | null =
       contextoConsulta.terceiros.pessoas.find((p) => p.nome)?.nome || null;
 
-    const previousUserMessages = Array.isArray(chatHistory)
-      ? chatHistory.filter((m: any) => m && !m.isSystem && String(m.senderId || '') === String(userId)).length
-      : 0;
-    const isOpeningOfConversation = previousUserMessages <= 1;
+    const isOpeningOfConversation = daPessoa.filter((m: any, i: number) => i < daPessoa.length - 1 || m.text.trim() !== cleanMessage).length === 0;
 
-    const ai = getGeminiClient();
-    if (!ai) {
-      return res.status(503).json({
-        success: false,
-        error: { code: 'GEMINI_UNAVAILABLE', message: 'O atendimento está se reconectando. Nenhum minuto foi descontado. Tente novamente em instantes.' },
-      });
+    // Uma resposta chega em vários balões: a memória vai pelo tamanho da conversa, não pela conta de balões.
+    let formattedHistory = '';
+    for (const m of [...historico].reverse()) {
+      const linha = `${m.senderName}: ${m.text}`;
+      if (formattedHistory.length + linha.length > 6000) break;
+      formattedHistory = `${linha}\n${formattedHistory}`;
     }
-
-    // Context & Session History formatting
-    const formattedHistory = Array.isArray(chatHistory)
-      ? chatHistory.slice(-6).map((m: any) => `${m.senderName}: ${m.text}`).join('\n')
-      : '';
-
-    
-
-
 
 const attendantVoice = obterVozAtendente(attendant.id);
 
@@ -7085,13 +6922,13 @@ Regras de conduta e segurança: ${attendant.safetyLimits.join(', ')}.
 
 ${formatarVozParaPrompt(attendant.name, attendantVoice)}
 
-MANDATOS DE ATENDIMENTO HUMANO REAL:
-1. Responda SEMPRE em Português do Brasil na primeira pessoa, como ${attendant.name}, um ser humano real, com o SEU jeito — você não fala igual a nenhum outro atendente do site.
-2. É ABSOLUTAMENTE PROIBIDO dizer, sugerir ou admitir que você é inteligência artificial, IA, bot, robô, assistente virtual, modelo de linguagem ou programa.
-3. Se perguntarem se você é robô/IA/pessoa de verdade, responda com naturalidade que você é ${attendant.name}, oraculista, aqui presente concentrado(a) no jogo.
+COMO VOCÊ ATENDE:
+1. Responda SEMPRE em Português do Brasil na primeira pessoa, como ${attendant.name}, com o SEU jeito — você não fala igual a nenhum outro atendente do site.
+2. NUNCA mencione por conta própria inteligência artificial, IA, robô, programa, sistema, modelo ou palavras parecidas. Não se explique: apenas converse e leia.
+3. Única exceção: se a pessoa perguntar de forma direta e sincera se você é robô, máquina ou gente de verdade, não negue nem engane. Responda em uma frase curta que aqui quem responde é um atendimento automático, na voz de ${attendant.name}, e não uma pessoa; depois siga a conversa na mesma voz.
 4. Você sabe o dia, a data e a hora exatos deste momento (veja MOMENTO REAL DA CONSULTA). Se perguntarem que dia ou que horas são, responda certo.
 5. Se faltar o nome completo ou a data de nascimento de alguém mencionado, dê a primeira resposta que o jogo mostra e peça esses dados com carinho para aprofundar.
-6. Limite a resposta a no máximo 1200 caracteres para manter a agilidade da consulta por minutos.
+6. Resposta de até 1200 caracteres, para a consulta render nos minutos da pessoa. Quando passar ebó, banho, reza ou oração do livro, passe inteiro, até 2800 caracteres.
 
 ${contextoConsulta.regrasDeLeitura}
 
@@ -7120,306 +6957,37 @@ ${isOpeningOfConversation
 Nova mensagem do consulente: "${cleanMessage}"
 Intenção identificada: ${classifiedIntent}
 
-O JOGO ABERTO AGORA (${normalizedOracleId}) — dados natal + momento desta consulta:
-${oracleProfileSummary || 'O consulente ainda não tem os dados natal completos: acolha e peça com carinho o nome completo de solteiro e a data de nascimento.'}
+${blocoDaMesa(consulta, normalizedOracleId)}
 
-Responda como ${attendant.name}, com a sua voz única, indo direto à resposta que o jogo deu.`;
-
+Responda como ${attendant.name}, com a sua voz única${consulta.turno === 'conversa' ? '' : ', indo direto à resposta que o jogo deu'}.`;
 
 
 
 
 
 
-    type GeminiAttemptFailure = {
-  model: string;
-  reason: string;
-  statusCode: number | null;
-  elapsedMs: number;
-};
 
-const retryableStatusCodes = new Set([
-  408,
-  429,
-  500,
-  502,
-  503,
-  504,
-]);
-
-const getGeminiErrorStatus = (
-  error: unknown,
-): number | null => {
-  if (
-    !error ||
-    typeof error !== 'object'
-  ) {
-    return null;
-  }
-
-  const candidateError =
-    error as {
-      status?: unknown;
-      statusCode?: unknown;
-      response?: {
-        status?: unknown;
-      };
-      error?: {
-        code?: unknown;
-      };
-    };
-
-  const possibleStatus =
-    candidateError.status ??
-    candidateError.statusCode ??
-    candidateError.response?.status ??
-    candidateError.error?.code;
-
-  const parsedStatus =
-    Number(possibleStatus);
-
-  return Number.isFinite(parsedStatus)
-    ? parsedStatus
-    : null;
-};
-
-const isRetryableGeminiError = (
-  error: unknown,
-): boolean => {
-  if (
-    error instanceof Error &&
-    (
-      error.name === 'AbortError' ||
-      error.name === 'RequestTimeoutError' ||
-      error.message === 'GEMINI_MODEL_TIMEOUT'
-    )
-  ) {
-    return true;
-  }
-
-  const statusCode =
-    getGeminiErrorStatus(error);
-
-  if (
-    statusCode !== null &&
-    retryableStatusCodes.has(statusCode)
-  ) {
-    return true;
-  }
-
-  const errorMessage =
-    error instanceof Error
-      ? error.message.toLowerCase()
-      : String(error).toLowerCase();
-
-  return (
-    errorMessage.includes('timeout') ||
-    errorMessage.includes('timed out') ||
-    errorMessage.includes('network') ||
-    errorMessage.includes('fetch failed') ||
-    errorMessage.includes('overloaded') ||
-    errorMessage.includes('resource exhausted') ||
-    errorMessage.includes('temporarily unavailable')
-  );
-};
-
-const failedModels:
-  GeminiAttemptFailure[] = [];
-
+const inicioDaEscrita = Date.now();
 let responseText = '';
 let modelUsed = '';
-
-const availableModels =
-  GEMINI_MODELS.slice(
-    0,
-    GEMINI_MAX_RETRIES,
-  );
-
-for (
-  const model of availableModels
-) {
-  const attemptStartedAt =
-    Date.now();
-
-  const controller =
-    new AbortController();
-
-  const timeoutHandle =
-    setTimeout(() => {
-      controller.abort(
-        new Error(
-          'GEMINI_MODEL_TIMEOUT',
-        ),
-      );
-    }, GEMINI_MODEL_TIMEOUT_MS);
-
-  try {
-    console.log(
-      '[Bruxo São Cipriano Oráculos] Tentativa Gemini iniciada.',
-      {
-        userId,
-        model,
-        timeoutMs:
-          GEMINI_MODEL_TIMEOUT_MS,
-      },
-    );
-
-    const response =
-      await ai.models.generateContent({
-        model,
-        contents: prompt,
-        config: {
-          systemInstruction,
-
-          maxOutputTokens:
-            GEMINI_MAX_OUTPUT_TOKENS,
-
-          abortSignal:
-            controller.signal,
-
-          httpOptions: {
-            timeout:
-              GEMINI_MODEL_TIMEOUT_MS,
-          },
-        },
-      });
-
-    const candidateText =
-      String(
-        response.text || '',
-      ).trim();
-
-    if (
-      candidateText.length <= 20
-    ) {
-      const invalidResponseError =
-        new Error(
-          'GEMINI_EMPTY_RESPONSE',
-        );
-
-      (
-        invalidResponseError as
-          Error & {
-            statusCode?: number;
-          }
-      ).statusCode = 503;
-
-      throw invalidResponseError;
-    }
-
-    responseText =
-      blindarLinguagemOracular(candidateText);
-
-    modelUsed =
-      model;
-
-    console.log(
-      '[Bruxo São Cipriano Oráculos] Gemini respondeu com sucesso.',
-      {
-        userId,
-        model,
-        elapsedMs:
-          Date.now() -
-          attemptStartedAt,
-        fallbackCount:
-          failedModels.length,
-      },
-    );
-
-    break;
-  } catch (
-    error: unknown
-  ) {
-    const statusCode =
-      getGeminiErrorStatus(
-        error,
-      );
-
-    const timedOut =
-      controller.signal.aborted ||
-      (
-        error instanceof Error &&
-        (
-          error.name ===
-            'AbortError' ||
-          error.name ===
-            'RequestTimeoutError' ||
-          error.message ===
-            'GEMINI_MODEL_TIMEOUT'
-        )
-      );
-
-    const reason =
-      timedOut
-        ? 'TIMEOUT'
-        : error instanceof Error
-          ? error.message
-          : 'UNKNOWN_GEMINI_ERROR';
-
-    const retryable =
-      isRetryableGeminiError(
-        error,
-      );
-
-    failedModels.push({
-      model,
-      reason,
-      statusCode,
-      elapsedMs:
-        Date.now() -
-        attemptStartedAt,
-    });
-
-    console.warn(
-      '[Bruxo São Cipriano Oráculos] Modelo Gemini falhou.',
-      {
-        userId,
-        model,
-        reason,
-        statusCode,
-        retryable,
-      },
-    );
-
-    /*
-     * Erros de autenticação, permissão
-     * ou requisição inválida não serão
-     * enviados para outro modelo.
-     */
-    if (!retryable) {
-      throw error;
-    }
-  } finally {
-    clearTimeout(
-      timeoutHandle,
-    );
-  }
-}
-
-if (
-  !responseText ||
-  !modelUsed
-) {
-  console.error(
-    '[Bruxo São Cipriano Oráculos] Todos os modelos Gemini falharam.',
-    {
-      userId,
-      attemptedModels:
-        availableModels,
-      failures:
-        failedModels,
-    },
-  );
-
+let failedModels: Array<{ model: string; reason: string }> = [];
+try {
+  const escrita = await escreverLeitura({
+    ai,
+    systemInstruction,
+    prompt,
+    maxTokens: 2500,
+    tempoTotalMs: writingTime(inicioDoPedido),
+  });
+  responseText = blindarLinguagemOracular(escrita.texto);
+  modelUsed = escrita.modelo;
+  failedModels = escrita.falhas;
+} catch (erro) {
+  if (!(erro instanceof LeituraIndisponivel)) throw erro;
+  console.error('[Bruxo São Cipriano Oráculos] Nenhum modelo escreveu a resposta.', { userId, falhas: erro.falhas, ms: Date.now() - inicioDaEscrita });
   return res.status(503).json({
     success: false,
-    error: {
-      code:
-        'ALL_GEMINI_MODELS_UNAVAILABLE',
-
-      message:
-        'O atendimento está se reconectando. Nenhum minuto foi descontado. Tente novamente em alguns instantes.',
-    },
+    error: { code: 'ALL_GEMINI_MODELS_UNAVAILABLE', message: SEM_RESPOSTA_AGORA },
   });
 }
     // Output Validation
@@ -7427,8 +6995,9 @@ if (
       relevant: responseText.length > 20,
       contextConsistent: true,
       culturallyRespectful: true,
-      safe: !/(suicídio|morrer|bomba|arma|matar)/i.test(responseText),
-      withinCharacterLimit: responseText.length <= 1500,
+      // Aviso do livro (morte, doença, matança) não é resposta insegura.
+      safe: !/\bbomba\b/i.test(responseText),
+      withinCharacterLimit: responseText.length <= 3000,
       requiresHumanReview: false,
       issues: [],
     };
@@ -7510,16 +7079,14 @@ return res.json({
 
     statusSteps,
 
+    /** Volta na próxima mensagem para a mesa continuar a mesma. */
+    jogo:
+      consulta.jogo,
+
     modelUsed,
 
     fallbackCount:
       failedModels.length,
-
-    attemptedModels:
-      availableModels.slice(
-        0,
-        failedModels.length + 1,
-      ),
 
     estimatedTypingMs:
       Math.min(
@@ -7546,6 +7113,10 @@ return res.json({
     });
   }
 });
+
+/** Um artigo inteiro leva mais que uma conversa: tempo e tamanho próprios, dentro dos 60 s da Vercel. */
+const TEMPO_DO_ARTIGO_MS = 27_000;
+const TAMANHO_DO_ARTIGO = 10_000;
 
 app.post('/api/ai/generate-blog', requireAuth, requireRole(['admin', 'superadmin']), async (req: AuthenticatedRequest, res: Response) => {
   try {
@@ -7574,7 +7145,7 @@ Retorne em formato JSON estrito com os seguintes campos:
 const blogModels =
   GEMINI_MODELS.slice(
     0,
-    GEMINI_MAX_RETRIES,
+    2,
   );
 
 const blogModelFailures: Array<{
@@ -7604,7 +7175,7 @@ for (const model of blogModels) {
           'GEMINI_BLOG_TIMEOUT',
         ),
       );
-    }, GEMINI_MODEL_TIMEOUT_MS);
+    }, TEMPO_DO_ARTIGO_MS);
 
   try {
     console.log(
@@ -7612,7 +7183,7 @@ for (const model of blogModels) {
       {
         model,
         timeoutMs:
-          GEMINI_MODEL_TIMEOUT_MS,
+          TEMPO_DO_ARTIGO_MS,
       },
     );
 
@@ -7628,14 +7199,14 @@ for (const model of blogModels) {
             'application/json',
 
           maxOutputTokens:
-            GEMINI_MAX_OUTPUT_TOKENS,
+            TAMANHO_DO_ARTIGO,
 
           abortSignal:
             controller.signal,
 
           httpOptions: {
             timeout:
-              GEMINI_MODEL_TIMEOUT_MS,
+              TEMPO_DO_ARTIGO_MS,
           },
         },
       });
@@ -7942,23 +7513,23 @@ app.post('/api/ai/moderate-and-support', async (req: Request, res: Response) => 
     // Detect Categories
     if (lower.includes('reembolso') || lower.includes('estorno') || lower.includes('devolução') || lower.includes('cancelar compra')) {
       category = 'refund';
-      reply = 'Compreendemos sua solicitação sobre reembolso ou estorno. De acordo com nossa política e com o Código de Defesa do Consumidor, solicitações de reembolso de pacotes de minutos não utilizados são analisadas pelo nosso suporte em até 2 dias úteis. Caso deseje abrir uma solicitação formal, utilize a opção "Abrir Ticket de Suporte" abaixo.';
+      reply = 'Compreendemos sua solicitação sobre reembolso ou estorno. De acordo com nossa política e com o Código de Defesa do Consumidor, solicitações de reembolso de pacotes de minutos não utilizados são analisadas pelo nosso suporte em até 2 dias úteis. Caso deseje abrir uma solicitação formal, abra um chamado nesta página, na categoria Reembolso.';
       suggestedAction = 'open_ticket';
       needsHumanEscalation = true;
     } else if (lower.includes('pagamento') || lower.includes('pix') || lower.includes('mercado pago') || lower.includes('recarga') || lower.includes('crédito')) {
       category = 'billing';
-      reply = 'Para dúvidas sobre pagamentos e recargas: pagamentos via Pix no Mercado Pago são processados instantaneamente e os minutos são creditados de forma imediata na sua conta. Se o saldo não foi atualizado após o pagamento, verifique seu extrato na aba Minha Carteira ou envie o comprovante via ticket de suporte.';
+      reply = 'Para dúvidas sobre pagamentos e recargas: pagamentos via Pix no Mercado Pago são processados instantaneamente e os minutos são creditados de forma imediata na sua conta. Se o saldo não foi atualizado após o pagamento, verifique seu extrato na aba Minha Carteira ou abra um chamado nesta página com a data e o valor.';
       suggestedAction = 'view_wallet';
     } else if (lower.includes('lgpd') || lower.includes('dados') || lower.includes('excluir conta') || lower.includes('privacidade') || lower.includes('titular')) {
       category = 'lgpd';
-      reply = 'Em conformidade com a LGPD (Lei 13.709/2018), você possui total controle sobre seus dados pessoais. É possível realizar o download do seu relatório completo de dados ou solicitar a exclusão definitiva diretamente na seção "Central de Privacidade e LGPD". Dúvidas podem ser encaminhadas diretamente ao nosso Encarregado de Dados (DPO) através do canal oficial.';
+      reply = 'Em conformidade com a LGPD (Lei 13.709/2018), você possui total controle sobre seus dados pessoais. Você mesmo baixa os seus dados ou exclui a conta na página Excluir conta e dados. Para outros pedidos, abra um chamado na categoria Privacidade e dados.';
       suggestedAction = 'view_privacy_portal';
     } else if (lower.includes('consulta') || lower.includes('oráculo') || lower.includes('tarot') || lower.includes('atendente virtual')) {
       category = 'consultation';
-      reply = 'Nossa equipe de oraculistas atende cada oráculo com o seu próprio jogo, seus cálculos e o seu jeito de ler. O débito é calculado com precisão de minutos reais consumidos e transparência absoluta. Você pode iniciar um atendimento selecionando seu oráculo favorito no Marketplace.';
+      reply = 'Nossa equipe de oraculistas atende cada oráculo com o seu próprio jogo, seus cálculos e o seu jeito de ler. O débito é calculado com precisão de minutos reais consumidos e transparência absoluta. Você pode iniciar um atendimento escolhendo o seu oraculista na página inicial.';
       suggestedAction = 'view_marketplace';
     } else {
-      reply = 'Olá! O Assistente de Apoio Bruxo São Cipriano Oráculos está à sua disposição. Como podemos orientar sua experiência na plataforma hoje? Caso necessite de atendimento humano especializado, você pode registrar um ticket a qualquer momento.';
+      reply = 'Olá! Aqui eu respondo sobre minutos, pagamento, reembolso, consultas e privacidade. Se a sua dúvida for outra, abra um chamado nesta página e a equipe responde no seu e-mail.';
       suggestedAction = 'open_ticket';
     }
 
@@ -7978,6 +7549,33 @@ app.post('/api/ai/moderate-and-support', async (req: Request, res: Response) => 
       success: false,
       error: { code: 'SUPPORT_AI_ERROR', message: 'Falha ao processar solicitação de suporte.' },
     });
+  }
+});
+
+// Chamados: só o administrador lê e responde
+app.get('/api/admin/support-tickets', ...requireAdmin, async (_req: Request, res: Response) => {
+  if (!adminDb) return res.status(503).json({ success: false, error: { code: 'FIRESTORE_NOT_AVAILABLE', message: 'Banco de dados temporariamente indisponível.' } });
+  try {
+    const chamados = await adminDb.collection('supportTickets').orderBy('createdAt', 'desc').limit(200).get();
+    return res.json({ success: true, data: { tickets: chamados.docs.map((d) => ({ ...d.data(), id: d.id })) } });
+  } catch (error) {
+    console.error('[Bruxo São Cipriano Oráculos] Erro ao listar chamados:', error);
+    return res.status(500).json({ success: false, error: { code: 'TICKETS_FAILED', message: 'Não foi possível carregar os chamados.' } });
+  }
+});
+
+app.patch('/api/admin/support-tickets/:id', ...requireAdmin, async (req: Request, res: Response) => {
+  const status = String(req.body?.status || '');
+  if (!['open', 'resolved'].includes(status)) return res.status(400).json({ success: false, error: { code: 'INVALID_STATUS', message: 'Situação inválida.' } });
+  if (!adminDb) return res.status(503).json({ success: false, error: { code: 'FIRESTORE_NOT_AVAILABLE', message: 'Banco de dados temporariamente indisponível.' } });
+  try {
+    const referencia = adminDb.collection('supportTickets').doc(String(req.params.id));
+    if (!(await referencia.get()).exists) return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Chamado não encontrado.' } });
+    await referencia.update({ status, updatedAt: new Date().toISOString() });
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('[Bruxo São Cipriano Oráculos] Erro ao atualizar chamado:', error);
+    return res.status(500).json({ success: false, error: { code: 'TICKET_FAILED', message: 'Não foi possível atualizar o chamado.' } });
   }
 });
 
@@ -8423,12 +8021,7 @@ app.delete('/api/admin/users/:id', ...requireAdmin, async (req: AuthenticatedReq
     if (['admin', 'superadmin'].includes(String(target.role)) && req.user?.role !== 'superadmin') {
       return res.status(403).json({ success: false, error: { code: 'SUPERADMIN_REQUIRED', message: 'Somente o proprietário superadministrador pode excluir outra conta administrativa.' } });
     }
-    const consultantId = typeof target.consultantId === 'string' ? target.consultantId : '';
-    if (consultantId) {
-      await adminDb.recursiveDelete(adminDb.collection('consultantProfiles').doc(consultantId));
-      await adminDb.collection('consultantSettings').doc(consultantId).delete().catch(() => undefined);
-    }
-    await adminDb.recursiveDelete(userReference);
+    await apagarDadosDaPessoa(targetUserId, target);
     const adminAuth = getAdminAuth(firebaseAdminApp);
     await adminAuth.deleteUser(targetUserId).catch((error: any) => { if (error?.code !== 'auth/user-not-found') throw error; });
     const now = new Date().toISOString();
@@ -9047,6 +8640,53 @@ app.get(
   },
 );
 
+/**
+ * Apaga tudo o que é da pessoa. Dos pagamentos fica só o registro fiscal
+ * (valor, data, número), sem nome, e-mail ou identificador.
+ */
+async function apagarDadosDaPessoa(userId: string, perfil: Record<string, any>): Promise<void> {
+  const banco = adminDb!;
+  const daPessoa = (colecao: string) => banco.collection(colecao).where('userId', '==', userId).get();
+  const [preferencias, pagamentos, chamados, consultas, especiais] = await Promise.all([
+    daPessoa('mercadoPagoPreferences'),
+    daPessoa('mercadoPagoPayments'),
+    daPessoa('supportTickets'),
+    daPessoa('consultationLocators'),
+    daPessoa(SPECIAL_ORDERS),
+  ]);
+  const agora = new Date().toISOString();
+
+  // Cópia de cada consulta que ficou na fila do atendente, com as mensagens
+  for (const consulta of consultas.docs) {
+    const atendente = String(consulta.data()?.consultantId || '');
+    if (atendente) {
+      await banco.recursiveDelete(
+        banco.collection('consultantCallQueues').doc(atendente).collection('sessions').doc(consulta.id),
+      );
+    }
+  }
+
+  const lote = banco.bulkWriter();
+  for (const documento of [...preferencias.docs, ...chamados.docs, ...consultas.docs]) void lote.delete(documento.ref);
+  for (const pagamento of pagamentos.docs) {
+    void lote.update(pagamento.ref, { userId: 'conta-excluida', contaExcluidaEm: agora });
+  }
+  for (const pedido of especiais.docs) {
+    void lote.update(pedido.ref, { userId: 'conta-excluida', userEmail: null, contaExcluidaEm: agora });
+  }
+  await lote.close();
+
+  // Perfil público, se a pessoa também atendia
+  const consultantId = typeof perfil.consultantId === 'string' ? perfil.consultantId : '';
+  if (consultantId) {
+    await banco.recursiveDelete(banco.collection('consultantProfiles').doc(consultantId));
+    await banco.collection('consultantSettings').doc(consultantId).delete();
+  }
+
+  // Documento da pessoa e todas as suas subcoleções
+  await banco.recursiveDelete(banco.collection('users').doc(userId));
+}
+
 app.post(
   '/api/user/delete-account',
   requireAuth,
@@ -9102,76 +8742,18 @@ app.post(
         });
       }
 
-      const [
-        paymentPreferences,
-        payments,
-        supportTickets,
-      ] = await Promise.all([
-        adminDb
-          .collection(
-            'mercadoPagoPreferences',
-          )
-          .where(
-            'userId',
-            '==',
-            userId,
-          )
-          .get(),
-
-        adminDb
-          .collection(
-            'mercadoPagoPayments',
-          )
-          .where(
-            'userId',
-            '==',
-            userId,
-          )
-          .get(),
-
-        adminDb
-          .collection(
-            'supportTickets',
-          )
-          .where(
-            'userId',
-            '==',
-            userId,
-          )
-          .get(),
-      ]);
-
-      const externalDocuments = [
-        ...paymentPreferences.docs,
-        ...payments.docs,
-        ...supportTickets.docs,
-      ];
-
-      if (
-        externalDocuments.length > 0
-      ) {
-        const bulkWriter =
-          adminDb.bulkWriter();
-
-        for (
-          const document of
-          externalDocuments
-        ) {
-          bulkWriter.delete(
-            document.ref,
-          );
-        }
-
-        await bulkWriter.close();
+      // A conta que administra a casa não se apaga por aqui: ninguém mais entraria no painel.
+      if (['admin', 'superadmin'].includes(String(req.user?.role))) {
+        return res.status(403).json({
+          success: false,
+          error: {
+            code: 'ADMIN_ACCOUNT',
+            message: 'A conta de administrador não pode ser excluída por esta tela.',
+          },
+        });
       }
 
-      /*
-       * Remove o documento do usuário
-       * e todas as suas subcoleções.
-       */
-      await adminDb.recursiveDelete(
-        userReference,
-      );
+      await apagarDadosDaPessoa(userId, userDocument.data() || {});
 
       const adminAuth =
         getAdminAuth(

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect } from 'react';
 import {
   AreaChart,
   Area,
@@ -33,6 +33,7 @@ import {
   Award,
   UserCog,
   MessagesSquare,
+  BookOpen,
 } from 'lucide-react';
 import { useConsultation } from '../../context/ConsultationContext';
 import { auth } from '../../firebase';
@@ -40,8 +41,12 @@ import { SecurityProtectionCenter } from './SecurityProtectionCenter';
 import { AdminWorkforcePanel } from './AdminWorkforcePanel';
 import { ProductionCommitteePanel } from './ProductionCommitteePanel';
 import { AdminAccountsPanel } from './AdminAccountsPanel';
+import { ChamadosPanel } from './ChamadosPanel';
 import { AdminConsultationAudit } from './AdminConsultationAudit';
 import { handleAvatarError, getSafeConsultantAvatar, getGenderAwareAvatarFallback } from '../../utils/avatarUtils';
+
+// A leitura de PDF é pesada: só carrega quando o administrador abre o Cérebro.
+const KnowledgeBrain = lazy(() => import('./KnowledgeBrain').then((m) => ({ default: m.KnowledgeBrain })));
 
 interface AuditLog {
   id: string;
@@ -57,7 +62,7 @@ interface AuditLog {
 
 export const AdminDashboard: React.FC = () => {
   const { consultants, transactions, pastSessions } = useConsultation();
-  const [activeTab, setActiveTab] = useState<'overview' | 'workforce' | 'accounts' | 'consultationAudit' | 'securityCenter' | 'productionCommittee' | 'aiCentral' | 'securityLogs' | 'coupons'>('workforce');
+  const [activeTab, setActiveTab] = useState<'overview' | 'cerebro' | 'chamados' | 'workforce' | 'accounts' | 'consultationAudit' | 'securityCenter' | 'productionCommittee' | 'aiCentral' | 'securityLogs' | 'coupons'>('workforce');
   const platformFee = '30';
 
   // AI Feature Toggles
@@ -356,6 +361,19 @@ export const AdminDashboard: React.FC = () => {
           <UserCog className="w-4 h-4" /> Contas e perfis
         </button>
         <button
+          onClick={() => setActiveTab('cerebro')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${activeTab === 'cerebro' ? 'bg-[#d4af37] text-black shadow-md' : 'glass-card text-gray-400 hover:text-white'}`}
+        >
+          <BookOpen className="w-4 h-4" /> Cérebro
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('chamados')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${activeTab === 'chamados' ? 'bg-[#d4af37] text-black shadow-md' : 'glass-card text-gray-400 hover:text-white'}`}
+        >
+          <MessagesSquare className="w-4 h-4" /> Chamados
+        </button>
+        <button
           onClick={() => setActiveTab('consultationAudit')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${activeTab === 'consultationAudit' ? 'bg-[#d4af37] text-black shadow-md' : 'glass-card text-gray-400 hover:text-white'}`}
         >
@@ -438,6 +456,13 @@ export const AdminDashboard: React.FC = () => {
       {activeTab === 'securityCenter' && <SecurityProtectionCenter />}
       {activeTab === 'workforce' && <AdminWorkforcePanel consultants={consultants} />}
       {activeTab === 'accounts' && <AdminAccountsPanel />}
+      {activeTab === 'chamados' && <ChamadosPanel />}
+
+      {activeTab === 'cerebro' && (
+        <Suspense fallback={<p className="py-10 text-center text-sm text-gray-400">Abrindo o Cérebro...</p>}>
+          <KnowledgeBrain />
+        </Suspense>
+      )}
       {activeTab === 'consultationAudit' && <AdminConsultationAudit />}
 
       {/* TAB 1: OVERVIEW & FINANCE */}

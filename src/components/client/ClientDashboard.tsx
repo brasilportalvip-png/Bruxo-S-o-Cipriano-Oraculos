@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Wallet, Clock, History, Star, ArrowUpRight, ArrowDownLeft, Heart, Plus, ShieldCheck, User, CheckCircle2, AlertCircle } from 'lucide-react';
+import { ExcluirConta } from '../ExcluirConta';
 import { useAuth } from '../../context/AuthContext';
 import { useConsultation } from '../../context/ConsultationContext';
 import { handleAvatarError, getSafeConsultantAvatar, getGenderAwareAvatarFallback } from '../../utils/avatarUtils';
@@ -124,7 +125,7 @@ export const ClientDashboard: React.FC = () => {
               <p className="text-2xl font-black text-emerald-300 uppercase font-mono">
                 {user.status || 'Ativa'}
               </p>
-              <p className="text-[11px] text-slate-400">Usuário verificado com proteção LGPD</p>
+              <p className="text-[11px] text-slate-400">Dados protegidos pela LGPD</p>
             </div>
           </div>
 
@@ -344,6 +345,11 @@ export const ClientDashboard: React.FC = () => {
               {savingProfile ? 'Salvando...' : 'Salvar Alterações de Perfil'}
             </button>
           </form>
+
+          <div className="mt-8 border-t border-purple-900/40 pt-6 space-y-4">
+            <h2 className="text-base font-bold text-white">Meus dados e exclusão da conta</h2>
+            <ExcluirConta />
+          </div>
         </div>
       )}
     </div>

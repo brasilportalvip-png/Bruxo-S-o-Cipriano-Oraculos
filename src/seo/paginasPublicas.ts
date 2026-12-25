@@ -22,10 +22,14 @@ import {
   descricaoSEO,
   breadcrumbJsonLd,
   faqJsonLd,
+  capaDoOraculo,
+  CATEGORIA_DO_ORACULO,
 } from './yoast';
+import { LIVRO, LIVRO_PARTES, livroJsonLd } from '../data/livro';
+import { nomeDaCategoria } from '../utils/blogImageUtils';
 import { escaparHtml as e, markdownParaHtml } from '../utils/markdown';
 
-export const DATA_ATUALIZACAO_SITE = '2026-10-31';
+export const DATA_ATUALIZACAO_SITE = '2026-12-25';
 
 export interface PaginaPublica {
   caminho: string;
@@ -40,7 +44,7 @@ export interface PaginaPublica {
   prioridade: number;
   frequencia: 'daily' | 'weekly' | 'monthly';
   lastmod: string;
-  imagem?: { url: string; titulo: string };
+  imagens?: Array<{ url: string; titulo: string }>;
 }
 
 const NOMES_ORACULOS: Record<string, string> = {
@@ -79,7 +83,7 @@ function absoluto(caminho: string): string {
 function navegacao(): string {
   return `<nav aria-label="Oráculos"><ul>${SLUGS_ORACULOS.map(
     (s) => `<li><a href="/oraculos/${s}">${e(NOMES_ORACULOS[s])} online</a></li>`,
-  ).join('')}</ul><p><a href="/especialistas">Todos os oraculistas</a> · <a href="/blog">Blog</a> · <a href="/como-funciona">Como funciona</a> · <a href="/ajuda-e-privacidade">Ajuda</a> · <a href="/termos">Termos de uso</a> · <a href="/privacidade">Privacidade</a></p></nav>`;
+  ).join('')}</ul><p><a href="/especialistas">Todos os oraculistas</a> · <a href="/blog">Blog</a> · <a href="/como-funciona">Como funciona</a> · <a href="/ajuda-e-privacidade">Ajuda</a> · <a href="/termos">Termos de uso</a> · <a href="/privacidade">Privacidade</a> · <a href="/cookies">Cookies</a> · <a href="/reembolso">Reembolso</a> · <a href="/excluir-conta">Excluir conta e dados</a> · <a href="/trabalhe-conosco">Trabalhe conosco</a></p></nav>`;
 }
 
 function trilha(itens: Array<{ nome: string; caminho: string }>): string {
@@ -116,14 +120,24 @@ export function gerarPaginasPublicas(): PaginaPublica[] {
     palavraChave: SEO_PAGINAS.inicio.palavraChave,
     ogType: 'website',
     ogImage: ogPadrao,
-    jsonLd: [],
+    jsonLd: [livroJsonLd(SITE)],
     corpoHtml: `<img src="/brand/logo-bruxo-sao-cipriano.png" alt="Bruxo São Cipriano Oráculos Logo Oficial" width="160" height="160">
 <h1>Bruxo São Cipriano Oráculos: as Cartas do Feiticeiro, o Tarot e os Oráculos ao Vivo</h1>
-<p>Hoje santo, outrora feiticeiro. Consulte as <a href="/oraculos/sao-cipriano">cartas de São Cipriano</a>, o Tarot, o Baralho Cigano, os Búzios e os astros com oraculistas ao vivo, por chat e vídeo.</p>
+<p>Hoje santo, outrora feiticeiro. Consulte as <a href="/oraculos/sao-cipriano">cartas de São Cipriano</a>, o Tarot, o Baralho Cigano, os Búzios e os astros com oraculistas da casa, por chat e vídeo.</p>
 <p>${e(SEO_PAGINAS.inicio.descricao)}</p>
-<h2>Oraculistas credenciados</h2>
+<h2>Oraculistas da casa</h2>
 <ul>${consultores.map(cartaoOraculista).join('')}</ul>
+<h2>Livro ${e(LIVRO.title)}: ${e(LIVRO.subtitle)}</h2>
+<img src="${LIVRO.cover}" alt="Capa do livro ${e(LIVRO.title)}, de ${e(LIVRO.author)}" width="320" height="452">
+<p>${LIVRO.pages} páginas em PDF por R$ ${LIVRO.price}, de ${e(LIVRO.author)}.</p>
+<ul>${LIVRO_PARTES.map(([t, d]) => `<li><strong>${e(t)}</strong>: ${e(d)}</li>`).join('')}</ul>
+<h2>Últimos artigos do blog</h2>
+<ul>${posts.slice(0, 6).map((p) => `<li><a href="/blog/${e(p.slug)}">${e(p.title)}</a></li>`).join('')}</ul>
 ${navegacao()}`,
+    imagens: [
+      { url: ogPadrao, titulo: 'Bruxo São Cipriano Oráculos' },
+      { url: absoluto(LIVRO.cover), titulo: `Livro ${LIVRO.title}, de ${LIVRO.author}` },
+    ],
     sitemap: 'static',
     prioridade: 1.0,
     frequencia: 'daily',
@@ -155,16 +169,16 @@ ${navegacao()}`,
 
   paginas.push({
     caminho: '/especialistas',
-    titulo: tituloSEO('Oraculistas Online: Tarólogos, Cartomantes e Mães de Santo'),
+    titulo: tituloSEO('Oraculistas Online: Tarot, Búzios e Baralho Cigano'),
     descricao: descricaoSEO(
-      'Oraculistas online credenciados: tarólogas, cartomantes de baralho cigano, mães de santo, astrólogos e numerólogos. Veja os perfis e consulte ao vivo agora.',
+      'Oraculistas online de tarot, baralho cigano, búzios, astrologia e numerologia. Veja o perfil, o valor por minuto e escolha com quem abrir o jogo agora.',
     ),
     palavraChave: 'oraculistas online',
     ogType: 'website',
     ogImage: ogPadrao,
     jsonLd: [breadcrumbJsonLd([{ nome: 'Especialistas', caminho: '/especialistas' }])],
     corpoHtml: `${trilha([{ nome: 'Especialistas', caminho: '/especialistas' }])}
-<h1>Oraculistas online credenciados</h1>
+<h1>Oraculistas online</h1>
 <ul>${consultores.map(cartaoOraculista).join('')}</ul>
 ${navegacao()}`,
     sitemap: 'static',
@@ -178,6 +192,7 @@ ${navegacao()}`,
     const seo = seoOraculo(slug)!;
     const det = ORACLE_DESCRIPTIONS[slug];
     const caminho = `/oraculos/${slug}`;
+    const artigos = posts.filter((p) => p.category === CATEGORIA_DO_ORACULO[slug]);
     const doOraculo = consultores.filter((c) => oraculosDoConsultor(c).includes(slug));
     paginas.push({
       caminho,
@@ -185,13 +200,15 @@ ${navegacao()}`,
       descricao: descricaoSEO(seo.descricao),
       palavraChave: seo.palavraChave,
       ogType: 'website',
-      ogImage: ogPadrao,
+      ogImage: absoluto(capaDoOraculo(slug)),
+      imagens: [{ url: absoluto(capaDoOraculo(slug)), titulo: seo.titulo }],
       jsonLd: [
         {
           '@context': 'https://schema.org',
           '@type': 'Service',
           name: det?.h1 || seo.titulo,
           serviceType: seo.palavraChave,
+          image: absoluto(capaDoOraculo(slug)),
           description: seo.descricao,
           provider: { '@type': 'Organization', name: 'Bruxo São Cipriano Oráculos', url: SITE },
           areaServed: 'BR',
@@ -208,12 +225,14 @@ ${navegacao()}`,
         { nome: seo.nome, caminho },
       ])}
 <h1>${e(det?.h1 || seo.titulo)}</h1>
+<img src="${capaDoOraculo(slug)}" alt="${e(seo.titulo)}" width="1200" height="630">
 <p><strong>${e(seo.palavraChave.charAt(0).toUpperCase() + seo.palavraChave.slice(1))}</strong>: ${e(seo.descricao)}</p>
 ${det ? `<p>${e(det.subtitle)}</p><h2>Origem e tradição</h2><p>${e(det.history)}</p><h2>Como funciona a consulta</h2><p>${e(det.howItWorks)}</p>` : ''}
 ${det?.elements?.length ? `<h2>Para que serve</h2><ul>${det.elements.map((x: string) => `<li>${e(x)}</li>`).join('')}</ul>` : ''}
 ${doOraculo.length ? `<h2>Oraculistas de ${e(seo.nome)}</h2><ul>${doOraculo.map(cartaoOraculista).join('')}</ul>` : ''}
 <h2>Perguntas frequentes</h2>
 ${seo.faq.map((f) => `<h3>${e(f.pergunta)}</h3><p>${e(f.resposta)}</p>`).join('')}
+${artigos.length ? `<h2>Leia também</h2><ul>${artigos.map((p) => `<li><a href="/blog/${e(p.slug)}">${e(p.title)}</a></li>`).join('')}</ul>` : ''}
 ${navegacao()}`,
       sitemap: 'oraculos',
       prioridade: 0.9,
@@ -259,13 +278,13 @@ ${navegacao()}`,
 <p><strong>${e(c.title)}</strong></p>
 <p>${e(c.bio)}</p>
 ${oraculos.length ? `<h2>Oráculos que atende</h2><ul>${oraculos.map((s) => `<li><a href="/oraculos/${s}">${e(NOMES_ORACULOS[s])}</a></li>`).join('')}</ul>` : ''}
-<p>Atendimento ao vivo por chat ou vídeo, com sigilo total. Você paga só os minutos usados.</p>
+<p>Atendimento na hora, por chat ou vídeo, com sigilo. Você paga só os minutos usados.</p>
 ${navegacao()}`,
       sitemap: 'especialistas',
       prioridade: 0.8,
       frequencia: 'weekly',
       lastmod: DATA_ATUALIZACAO_SITE,
-      imagem: c.avatar ? { url: absoluto(c.avatar), titulo: `${c.name} — ${c.title}` } : undefined,
+      imagens: c.avatar ? [{ url: absoluto(c.avatar), titulo: `${c.name} — ${c.title}` }] : undefined,
     });
   }
 
@@ -279,8 +298,8 @@ ${navegacao()}`,
     ogImage: ogPadrao,
     jsonLd: [breadcrumbJsonLd([{ nome: 'Blog', caminho: '/blog' }])],
     corpoHtml: `${trilha([{ nome: 'Blog', caminho: '/blog' }])}
-<h1>Blog de tarot, astrologia e espiritualidade</h1>
-<ul>${posts.map((p) => `<li><a href="/blog/${e(p.slug)}"><strong>${e(p.title)}</strong></a> — ${e(p.summary)}</li>`).join('')}</ul>
+<h1>Blog do Bruxo São Cipriano: tarot, búzios e espiritualidade</h1>
+<ul>${posts.map((p) => `<li><img src="${e(p.coverImage)}" alt="${e(p.altText || p.title)}" width="400" height="210" loading="lazy"><a href="/blog/${e(p.slug)}"><strong>${e(p.title)}</strong></a> — ${e(p.summary)}</li>`).join('')}</ul>
 ${navegacao()}`,
     sitemap: 'blog',
     prioridade: 0.9,
@@ -290,7 +309,7 @@ ${navegacao()}`,
 
   for (const p of posts) {
     const caminho = `/blog/${p.slug}`;
-    const capa = absoluto(p.coverImage || '/blog/default-spiritual.svg');
+    const capa = absoluto(p.coverImage || '/blog/quem-foi-sao-cipriano.jpg');
     paginas.push({
       caminho,
       titulo: tituloSEO(p.seoTitle || p.title),
@@ -308,8 +327,9 @@ ${navegacao()}`,
           '@type': 'BlogPosting',
           headline: p.title,
           description: p.seoDescription || p.summary,
-          image: capa,
-          author: { '@type': 'Person', name: p.author },
+          image: { '@type': 'ImageObject', url: capa, width: 1200, height: 630 },
+          articleSection: nomeDaCategoria(p.category),
+          author: { '@type': 'Organization', name: 'Bruxo São Cipriano Oráculos', url: SITE },
           publisher: { '@type': 'Organization', name: 'Bruxo São Cipriano Oráculos', url: SITE, logo: { '@type': 'ImageObject', url: logo } },
           datePublished: p.publishedAt,
           dateModified: p.updatedAt || p.publishedAt,
@@ -324,16 +344,18 @@ ${navegacao()}`,
       ])}
 <article>
 <h1>${e(p.title)}</h1>
-<p><em>Por ${e(p.author)}${p.reviewer ? `, revisado por ${e(p.reviewer)}` : ''} · ${e(p.date)} · ${e(p.readTime)} de leitura</em></p>
-<img src="${e(p.coverImage)}" alt="${e(p.altText || p.title)}" width="800" height="400">
+<p><em>Por ${e(p.author)} · ${e(p.date)} · ${e(p.readTime)} de leitura</em></p>
+<img src="${e(p.coverImage)}" alt="${e(p.altText || p.title)}" width="1200" height="630">
 ${markdownParaHtml(p.content)}
 </article>
+<h2>Leia também</h2>
+<ul>${[...posts].filter((o) => o.slug !== p.slug).sort((x, y) => Number(y.category === p.category) - Number(x.category === p.category)).slice(0, 4).map((o) => `<li><a href="/blog/${e(o.slug)}">${e(o.title)}</a></li>`).join('')}</ul>
 ${navegacao()}`,
       sitemap: 'blog',
       prioridade: 0.8,
       frequencia: 'monthly',
       lastmod: (p.updatedAt || p.publishedAt || DATA_ATUALIZACAO_SITE).slice(0, 10),
-      imagem: { url: capa, titulo: p.title },
+      imagens: [{ url: capa, titulo: p.altText || p.title }],
     });
   }
 
@@ -353,7 +375,7 @@ ${navegacao()}`,
       nome: 'Ajuda e privacidade',
       h1: 'Central de ajuda e privacidade',
       texto:
-        '<p>Tire dúvidas sobre minutos, pagamentos, reembolso e segurança da conta. Seus dados são protegidos pela LGPD e os atendimentos são sigilosos.</p><p>Leia também os <a href="/termos">Termos de uso</a>, a <a href="/privacidade">Política de privacidade</a>, a <a href="/cookies">Política de cookies</a> e a <a href="/reembolso">Política de reembolso</a>.</p>',
+        '<p>Tire dúvidas sobre minutos, pagamentos, reembolso e segurança da conta. Seus dados são protegidos pela LGPD e os atendimentos são sigilosos.</p><p>Leia também os <a href="/termos">Termos de uso</a>, a <a href="/privacidade">Política de privacidade</a>, a <a href="/cookies">Política de cookies</a>, a <a href="/reembolso">Política de reembolso</a> e como <a href="/excluir-conta">excluir a conta e os dados</a>.</p>',
     },
     {
       caminho: '/trabalhe-conosco',
@@ -450,12 +472,21 @@ export function montarHtmlDaPagina(template: string, p: PaginaPublica): string {
     `<meta property="og:description" content="${e(p.descricao)}" />`,
   );
   html = trocarMeta(html, /<meta\s+property="og:image"[\s\S]*?\/>/, `<meta property="og:image" content="${e(p.ogImage)}" />`);
+  html = trocarMeta(html, /<meta\s+property="og:image:secure_url"[\s\S]*?\/>/, `<meta property="og:image:secure_url" content="${e(p.ogImage)}" />`);
+  html = trocarMeta(html, /<meta\s+property="og:image:alt"[\s\S]*?\/>/, `<meta property="og:image:alt" content="${e(p.titulo)}" />`);
+  html = trocarMeta(html, /<meta\s+name="twitter:image"[\s\S]*?\/>/, `<meta name="twitter:image" content="${e(p.ogImage)}" />`);
+  html = trocarMeta(html, /<meta\s+name="twitter:image:alt"[\s\S]*?\/>/, `<meta name="twitter:image:alt" content="${e(p.titulo)}" />`);
   html = trocarMeta(html, /<meta\s+name="twitter:title"[\s\S]*?\/>/, `<meta name="twitter:title" content="${e(p.titulo)}" />`);
   html = trocarMeta(
     html,
     /<meta\s+name="twitter:description"[\s\S]*?\/>/,
     `<meta name="twitter:description" content="${e(p.descricao)}" />`,
   );
+
+  // Medidas e formato só valem para as capas de 1200x630
+  if (!p.ogImage.endsWith('.jpg')) {
+    html = html.replace(/\s*<meta\s+property="og:image:(type|width|height)"[^>]*>/g, '');
+  }
 
   if (p.jsonLd.length) {
     const scripts = p.jsonLd
@@ -489,13 +520,15 @@ ${lista
     <lastmod>${p.lastmod}</lastmod>
     <changefreq>${p.frequencia}</changefreq>
     <priority>${p.prioridade.toFixed(1)}</priority>${
-      p.imagem
-        ? `
+      (p.imagens || [])
+        .map(
+          (i) => `
     <image:image>
-      <image:loc>${e(p.imagem.url)}</image:loc>
-      <image:title>${e(p.imagem.titulo)}</image:title>
-    </image:image>`
-        : ''
+      <image:loc>${e(i.url)}</image:loc>
+      <image:title>${e(i.titulo)}</image:title>
+    </image:image>`,
+        )
+        .join('')
     }
   </url>`,
   )
@@ -514,12 +547,31 @@ ${lista
 </sitemapindex>
 `;
 
+  const lista = (itens: PaginaPublica[]) => itens.map((p) => `- [${p.titulo}](${absoluto(p.caminho)}): ${p.descricao}`).join('\n');
+  const llms = `# Bruxo São Cipriano Oráculos
+
+> A casa do Bruxo São Cipriano na internet: as cartas do Grande Livro de São Cipriano e consultas de Tarot, Baralho Cigano, Búzios, Ifá, Runas, Astrologia, Numerologia, I Ching, Cristais e Mesa Radiônica, por chat e vídeo, em português do Brasil.
+
+## Oráculos
+${lista(grupos.oraculos)}
+
+## Artigos
+${lista(grupos.blog)}
+
+## Páginas da casa
+${lista(grupos.static)}
+
+## Mapa do site
+- [sitemap.xml](${SITE}/sitemap.xml)
+`;
+
   return {
     'sitemap.xml': indice,
     'sitemap-static.xml': urlset(grupos.static),
     'sitemap-oraculos.xml': urlset(grupos.oraculos),
     'sitemap-especialistas.xml': urlset(grupos.especialistas),
     'sitemap-blog.xml': urlset(grupos.blog),
+    'llms.txt': llms,
     'sitemap.txt': `${paginas.map((p) => absoluto(p.caminho)).join('\n')}\n`,
   };
 }

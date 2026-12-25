@@ -39,6 +39,31 @@ export const ConsultationRoom: React.FC = () => {
   const [rating, setRating] = useState<number>(5);
   const [reviewText, setReviewText] = useState('');
   const [showReviewModal, setShowReviewModal] = useState(false);
+  const [denuncia, setDenuncia] = useState('');
+  // A denúncia vai como chamado para o administrador, com a última resposta recebida
+  const denunciar = async () => {
+    const ultima = [...(activeSession?.messages || [])].reverse().find((m) => !m.isSystem && m.senderId === activeSession?.consultantId);
+    if (!activeSession || !ultima || !window.confirm('Enviar a última resposta para a equipe analisar?')) return;
+    setDenuncia('Enviando...');
+    try {
+      const res = await fetch('/api/support/ticket', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: user.email,
+          name: user.name,
+          userId: user.id,
+          category: 'report',
+          subject: `Denúncia de resposta: ${activeSession.consultantName}`,
+          message: `Consulta ${activeSession.id}\n\n${ultima.text}`,
+        }),
+      });
+      const corpo = await res.json();
+      setDenuncia(corpo.success ? `Denúncia enviada. Protocolo ${corpo.data.protocol}` : 'Não foi possível enviar agora. Tente pela página Ajuda e Privacidade.');
+    } catch {
+      setDenuncia('Não foi possível enviar agora. Tente pela página Ajuda e Privacidade.');
+    }
+  };
   const [isCancelingRequest, setIsCancelingRequest] = useState(false);
 
 const [isEndingConsultation, setIsEndingConsultation] =
@@ -194,8 +219,7 @@ const [endConsultationError, setEndConsultationError] =
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
     if (!inputText.trim()) return;
-    sendMessage(inputText);
-    setInputText('');
+    if (sendMessage(inputText)) setInputText('');
   };
 
   const handleFinishConsultation = () => {
@@ -280,7 +304,7 @@ window.location.assign('/');
         },
         body: JSON.stringify({
           oracleType: activeSession?.oracleType || 'tarot',
-          cardOrSymbol: 'Tiragem em Tempo Real',
+          jogo: activeSession?.jogo || null,
           userQuestion: aiQuestion || 'Orientação espiritual para a dúvida atual',
           contextPrompt: 'Atendimento oracular na sala Bruxo São Cipriano Oráculos',
           timezone: (() => {
@@ -444,7 +468,16 @@ window.location.assign('/');
       {/* Room Protection Banner */}
       <div className="hidden sm:flex px-4 py-1.5 bg-purple-950/50 border-b border-purple-800/40 text-center text-xs text-purple-200 items-center justify-center gap-2">
         <Info className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
-        <span>Atendimento confidencial e em tempo real com especialista oracular credenciado.</span>
+        <span>Atendimento sigiloso, na hora.</span>
+      </div>
+      <div className="px-4 py-1 text-right text-[11px] text-purple-200/80">
+        {denuncia ? (
+          <span role="status">{denuncia}</span>
+        ) : (
+          <button type="button" onClick={() => void denunciar()} className="underline underline-offset-2 hover:text-white cursor-pointer">
+            Denunciar uma resposta
+          </button>
+        )}
       </div>
 
       {activeSession.status === 'waiting' && (
@@ -559,7 +592,7 @@ window.location.assign('/');
                     <span className="text-[10px] text-slate-500">{msg.timestamp}</span>
                   </div>
                   <div
-                    className={`max-w-[85%] break-words px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
+                    className={`max-w-[85%] whitespace-pre-wrap break-words px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
                       isMe
                         ? 'bg-amber-500 text-slate-950 font-medium rounded-tr-none shadow-md'
                         : 'bg-[#1F1638] border border-purple-800/50 text-slate-100 rounded-tl-none shadow-md'

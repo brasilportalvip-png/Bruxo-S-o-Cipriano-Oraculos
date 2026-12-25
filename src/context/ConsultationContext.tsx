@@ -8,9 +8,8 @@ import React, {
 } from 'react';
 import { Consultant, ConsultationSession, ChatMessage, OracleType, FinancialTransaction } from '../types';
 import { useAuth } from './AuthContext';
-import { INITIAL_CONSULTANTS, INITIAL_TRANSACTIONS } from '../data/mockData';
+import { INITIAL_CONSULTANTS } from '../data/mockData';
 import { auth } from '../firebase';
-import { drawSymbolForOracle } from '../data/oracleDrawData';
 import { VIRTUAL_PROFILES } from '../data/virtualProfiles';
 import { montarBoasVindas } from '../utils/timeGreeting';
 
@@ -33,9 +32,10 @@ interface ConsultationContextType {
 }>;
 
 
-sendMessage: (text: string) => void;
+/** Falso quando o especialista ainda está respondendo: a mensagem não foi e deve ficar no campo. */
+  sendMessage: (text: string) => boolean;
   cancelPendingConsultation: () => Promise<{ success: boolean; message?: string }>;
-  drawOracleCard: () => void;
+  drawOracleCard: () => Promise<void>;
   endConsultation: (
   rating?: number,
   reviewText?: string,
@@ -592,6 +592,13 @@ const handleAutoReply = async (
   const isVirtualAttendant = activeSession.consultantId.startsWith('ai_') || activeSession.consultantId.startsWith('c_ai_');
 
     if (isVirtualAttendant) {
+      const esperaId = `typing_espera_${Date.now()}`;
+      const tirarEspera = () => setActiveSession((atual) => (atual ? { ...atual, messages: atual.messages.filter((m) => m.id !== esperaId) } : atual));
+      const hora = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      // Quem espera precisa ver que o atendente está com o jogo na mão.
+      setActiveSession((atual) => (atual && atual.status === 'active'
+        ? { ...atual, messages: [...atual.messages, { id: esperaId, senderId: activeSession.consultantId, senderName: activeSession.consultantName, text: 'Digitando...', timestamp: hora() }] }
+        : atual));
       try {
         const firebaseUser = auth.currentUser;
 
@@ -613,6 +620,7 @@ const handleAutoReply = async (
             attendantId: activeSession.consultantId,
             userMessage: userMsg,
             chatHistory: activeSession.messages,
+            jogo: activeSession.jogo || null,
             
 
 
@@ -662,6 +670,7 @@ userProfile: {
         });
 
         const result = await res.json().catch(() => ({}));
+        tirarEspera();
 
         if (!res.ok) {
           throw new Error(
@@ -683,6 +692,7 @@ if (
   result.success &&
   result.data?.responseMessage
 ) {
+  setActiveSession((atual) => (atual ? { ...atual, jogo: result.data.jogo || null } : atual));
   const sleep = (
     milliseconds: number,
   ) =>
@@ -880,18 +890,18 @@ const typingAnimationInterval =
  * não parecer um relógio mecânico.
  */
 const baseTypingTime =
-  chunk.text.length * 32;
+  chunk.text.length * 9;
 
 const randomVariation =
   Math.floor(
-    Math.random() * 700,
+    Math.random() * 300,
   );
 
 const typingDelay =
   Math.min(
-    6500,
+    2600,
     Math.max(
-      1800,
+      700,
       baseTypingTime +
         randomVariation,
     ),
@@ -982,9 +992,9 @@ window.clearInterval(
   responseChunks.length - 1
 ) {
   await sleep(
-    500 +
+    250 +
       Math.floor(
-        Math.random() * 500,
+        Math.random() * 250,
       ),
   );
 }
@@ -999,7 +1009,13 @@ return;
 
     } catch (err) {
       isAutoReplyInProgressRef.current = false;
-      console.warn('Erro na resposta do atendente virtual IA:', err);
+      console.warn('Erro na resposta do atendente virtual:', err);
+      tirarEspera();
+      // A pessoa nunca fica sem retorno: vê o motivo e pode mandar de novo.
+      const aviso = err instanceof Error && !/fetch|network/i.test(err.message) ? err.message : 'A conexão falhou. Mande a mensagem de novo, por favor.';
+      setActiveSession((atual) => (atual && atual.status === 'active'
+        ? { ...atual, messages: [...atual.messages, { id: `aviso_${Date.now()}`, senderId: 'system', senderName: 'Bruxo São Cipriano Oráculos', text: aviso, timestamp: hora(), isSystem: true }] }
+        : atual));
     }
   } else {
     // For Human Specialists: Record user message and wait for human operator in real-time
@@ -1023,7 +1039,7 @@ return;
           JSON.stringify({ consultantId: consultant.id, oracle, mode })
         );
       } catch {}
-      window.dispatchEvent(new CustomEvent('oraculos:open-auth'));
+      window.dispatchEvent(new CustomEvent('oraculos:abrir-cadastro', { detail: 'login' }));
       return {
         success: false,
         message: 'Entre na sua conta para iniciar a consulta.',
@@ -1201,7 +1217,7 @@ timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit
 
 
 
-const sendMessage = (text: string) => {
+const sendMessage = (text: string): boolean => {
   const cleanText =
     text.trim();
 
@@ -1209,7 +1225,7 @@ const sendMessage = (text: string) => {
     !activeSession ||
     !cleanText
   ) {
-    return;
+    return false;
   }
 
   /*
@@ -1224,7 +1240,7 @@ const sendMessage = (text: string) => {
       '[Bruxo São Cipriano Oráculos] Aguarde o especialista concluir a resposta.',
     );
 
-    return;
+    return false;
   }
 
   const userMessage:
@@ -1299,6 +1315,7 @@ const sendMessage = (text: string) => {
   handleAutoReply(
     cleanText,
   );
+  return true;
 };
 
   const cancelPendingConsultation = async (): Promise<{ success: boolean; message?: string }> => {
@@ -1323,39 +1340,33 @@ const sendMessage = (text: string) => {
 
 
 
-  const drawOracleCard = () => {
-    if (!activeSession) return;
-
-    const drawnItem = drawSymbolForOracle(activeSession.oracleType);
-    const cardData = {
-      name: drawnItem.name,
-      meaning: drawnItem.meaning,
-      imageUrl: drawnItem.imageUrl || 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&q=80&w=200',
-    };
-
-    const systemMsg: ChatMessage = {
-      id: `msg_card_${Date.now()}`,
-      senderId: 'system',
-      senderName: 'Bruxo São Cipriano Oráculos',
-      text: `Um símbolo sagrado (${drawnItem.name} — ${drawnItem.category}) foi revelado pelo Oráculo para a consulta de ${user.name}!`,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      isSystem: true,
-      cardDrawn: cardData,
-    };
-
-    setActiveSession((prev) => {
-      if (!prev) return null;
-      return {
-        ...prev,
-        messages: [...prev.messages, systemMsg],
-      };
-    });
+  /** Abre um jogo de verdade: o atendente do site abre e lê; para o profissional, a mesa entra na conversa. */
+  const drawOracleCard = async () => {
+    if (!activeSession || activeSession.status !== 'active') return;
+    if (activeSession.consultantId.startsWith('ai_') || activeSession.consultantId.startsWith('c_ai_')) {
+      sendMessage('Abra um jogo novo para mim.');
+      return;
+    }
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      const response = await fetch('/api/oracle/open-table', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || ''}` },
+        body: JSON.stringify({
+          oracleType: activeSession.oracleType,
+          fullName: user.birthFullName || user.name,
+          birthDate: user.birthDate,
+          birthTime: user.doesNotKnowBirthTime ? null : user.birthTime,
+        }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || !body.data?.table) throw new Error(body.error?.message || 'Não foi possível abrir o jogo agora. Tente de novo.');
+      // Vai como mensagem da consulta: a pessoa e o profissional veem a mesma mesa.
+      sendMessage(`Minha mesa:\n${body.data.table}`.slice(0, 2000));
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Não foi possível abrir o jogo agora. Tente de novo.');
+    }
   };
-
-
-
-
-
 const endConsultation = async (
   rating?: number,
   reviewText?: string,

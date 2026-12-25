@@ -37,7 +37,6 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
     user,
     isAuthenticated,
     logout,
-    switchRole,
   } = useAuth();
   const { setIsRechargeModalOpen } = useConsultation();
   
@@ -164,7 +163,7 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
               }`}
             >
               <Users className="w-3.5 h-3.5" />
-              Marketplace
+              Início
             </a>
 
             <a
@@ -440,16 +439,17 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
           <nav
             id="mobile-primary-navigation"
             aria-label="Navegação principal móvel"
-            className="lg:hidden fixed z-50 left-0 right-0 top-16 sm:top-20 bottom-0 bg-[#07050f]/98 border-b border-purple-900/40 px-4 py-5 pb-16 space-y-5 shadow-2xl backdrop-blur-2xl animate-in slide-in-from-top duration-200 overflow-y-auto overscroll-contain"
+            className="lg:hidden fixed z-50 left-0 right-0 top-16 sm:top-20 h-[calc(100dvh-4rem)] sm:h-[calc(100dvh-5rem)] bg-[#07050f]/98 border-b border-purple-900/40 px-4 py-5 pb-16 space-y-5 shadow-2xl backdrop-blur-2xl animate-in slide-in-from-top duration-200 overflow-y-auto overscroll-contain"
           >
-            {/* SEÇÃO 1: PAINÉIS DE ACESSO */}
+            {isAuthenticated && (
             <div className="space-y-2">
               <div className="flex items-center gap-1.5 px-2 text-[10px] font-bold uppercase tracking-widest text-amber-400/90">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Painéis de Controle</span>
+                <span>Minha conta</span>
               </div>
               <div className="grid grid-cols-1 gap-2">
                 {/* Admin Panel Link */}
+                {(user.role === 'admin' || user.role === 'superadmin') && (
                 <a
                   href={hrefFor('adminDashboard')}
                   onClick={(event) => handleInternalLink(event, 'adminDashboard')}
@@ -471,8 +471,10 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
                     Acessar
                   </span>
                 </a>
+                )}
 
                 {/* Consultant Panel Link */}
+                {(user.role === 'employee' || user.role === 'consultant') && (
                 <a
                   href={hrefFor('consultantDashboard')}
                   onClick={(event) => handleInternalLink(event, 'consultantDashboard')}
@@ -494,8 +496,10 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
                     Acessar
                   </span>
                 </a>
+                )}
 
                 {/* Client Wallet Link */}
+                {(user.role === 'user' || user.role === 'client') && (
                 <a
                   href={hrefFor('clientDashboard')}
                   onClick={(event) => handleInternalLink(event, 'clientDashboard')}
@@ -517,8 +521,10 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
                     {user.minuteBalance ?? 0} min
                   </span>
                 </a>
+                )}
               </div>
             </div>
+            )}
 
             {/* SEÇÃO 2: NAVEGAÇÃO PRINCIPAL */}
             <div className="space-y-1.5 pt-2 border-t border-white/5">
@@ -535,7 +541,7 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
                 }`}
               >
                 <Users className="w-4 h-4 text-amber-400" />
-                Marketplace (Início)
+                Início
               </a>
 
               <a
@@ -603,43 +609,7 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
               </a>
             </div>
 
-            {/* SEÇÃO 4: CONTA E TESTES DE PERFIL */}
-            <div className="space-y-3 pt-3 border-t border-white/10">
-              <div className="px-2 flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                <span>Modo de Testes & Perfis</span>
-                <span className="text-amber-400 font-mono font-bold">Perfil: {user.role}</span>
-              </div>
-
-              <div className="flex gap-1.5 p-1 bg-black/40 rounded-xl border border-white/5">
-                <button
-                  type="button"
-                  onClick={() => switchRole('admin')}
-                  className={`flex-1 py-1.5 text-[11px] font-bold rounded-lg transition-all ${
-                    user.role === 'admin' ? 'bg-emerald-500 text-black' : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  Admin
-                </button>
-                <button
-                  type="button"
-                  onClick={() => switchRole('consultant')}
-                  className={`flex-1 py-1.5 text-[11px] font-bold rounded-lg transition-all ${
-                    user.role === 'consultant' ? 'bg-amber-400 text-black' : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  Atendente
-                </button>
-                <button
-                  type="button"
-                  onClick={() => switchRole('client')}
-                  className={`flex-1 py-1.5 text-[11px] font-bold rounded-lg transition-all ${
-                    user.role === 'client' || user.role === 'user' ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  Cliente
-                </button>
-              </div>
-
+            <div className="pt-3 border-t border-white/10">
               <button
                 type="button"
                 onClick={() => {
@@ -649,7 +619,7 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
                 className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black font-extrabold text-xs shadow-lg transition-all"
               >
                 <Plus className="w-4 h-4" />
-                Recarregar Minutos Mercado Pago
+                Planos e recarga de minutos
               </button>
             </div>
           </nav>
