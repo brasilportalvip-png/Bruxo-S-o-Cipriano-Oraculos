@@ -8,9 +8,9 @@ import React, {
 } from 'react';
 import { Consultant, ConsultationSession, ChatMessage, OracleType, FinancialTransaction } from '../types';
 import { useAuth } from './AuthContext';
-import { CONSULTORES_NA_TELA } from '../data/mockData';
+import { INITIAL_CONSULTANTS } from '../data/mockData';
 import { auth } from '../firebase';
-import { VIRTUAL_PROFILES } from '../data/virtualProfiles';
+import { VIRTUAL_PROFILES, ehOraculistaDaCasa } from '../data/virtualProfiles';
 import { montarBoasVindas } from '../utils/timeGreeting';
 
 interface ConsultationContextType {
@@ -126,7 +126,7 @@ export const ConsultationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         return false;
       }
 
-      const consultant = CONSULTORES_NA_TELA.find((item) => item.id === session.consultantId);
+      const consultant = INITIAL_CONSULTANTS.find((item) => item.id === session.consultantId);
       const startedAt = new Date(String(session.startedAt || ''));
       const durationSeconds = Number.isFinite(startedAt.getTime())
         ? Math.max(0, Math.floor((Date.now() - startedAt.getTime()) / 1000))
@@ -194,13 +194,13 @@ export const ConsultationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       const stored = localStorage.getItem('oraculos_consultant_prices');
       if (stored) {
         const overrides = JSON.parse(stored);
-        return CONSULTORES_NA_TELA.map((c) => ({
+        return INITIAL_CONSULTANTS.map((c) => ({
           ...c,
           pricePerMinute: overrides[c.id] !== undefined ? Number(overrides[c.id]) : c.pricePerMinute,
         }));
       }
     } catch {}
-    return CONSULTORES_NA_TELA;
+    return INITIAL_CONSULTANTS;
   });
   const [pastSessions, setPastSessions] = useState<ConsultationSession[]>([]);
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
@@ -208,7 +208,7 @@ export const ConsultationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   useEffect(() => {
     if (!activeSession || !['waiting', 'active'].includes(activeSession.status)) return;
-    const isVirtual = activeSession.consultantId.startsWith('ai_') || activeSession.consultantId.startsWith('c_ai_');
+    const isVirtual = ehOraculistaDaCasa(activeSession.consultantId);
     if (isVirtual) return;
     let cancelled = false;
     const refreshMessages = async () => {
@@ -280,7 +280,7 @@ export const ConsultationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     : '';
 
 const seenProfileNames = new Set(
-  CONSULTORES_NA_TELA
+  INITIAL_CONSULTANTS
     .map((item) =>
       normalizeProfileName(item.name),
     )
@@ -317,7 +317,7 @@ const uniqueApproved = approved.filter(
   },
 );
   const mergedProfiles = [
-    ...CONSULTORES_NA_TELA,
+    ...INITIAL_CONSULTANTS,
     ...uniqueApproved,
   ];
   const merged = mergedProfiles.filter((profile, index, all) =>
@@ -326,10 +326,6 @@ const uniqueApproved = approved.filter(
 
   return merged
             .filter((profile) => settings[profile.id]?.active !== false)
-            // Profissional só aparece online quando o próprio perfil dele diz isso
-            .map((profile) => (/^c\d+$/.test(profile.id)
-              ? { ...profile, status: approved.find((p) => p.id === profile.id)?.status || ('offline' as const) }
-              : profile))
             .map((profile) => {
               const localOverride = localPricingOverrides[profile.id];
               const remoteSetting = settings[profile.id]?.pricePerMinute;
@@ -424,7 +420,7 @@ const uniqueApproved = approved.filter(
 
         setPastSessions(
           sessionHistory.map((session) => {
-            const consultant = CONSULTORES_NA_TELA.find(
+            const consultant = INITIAL_CONSULTANTS.find(
               (item) => item.id === session.consultantId,
             );
             const durationMinutes = Math.max(
@@ -593,7 +589,7 @@ const handleAutoReply = async (
   isAutoReplyInProgressRef.current =
     true;
 
-  const isVirtualAttendant = activeSession.consultantId.startsWith('ai_') || activeSession.consultantId.startsWith('c_ai_');
+  const isVirtualAttendant = ehOraculistaDaCasa(activeSession.consultantId);
 
     if (isVirtualAttendant) {
       const esperaId = `typing_espera_${Date.now()}`;
@@ -1272,7 +1268,7 @@ const sendMessage = (text: string): boolean => {
         ),
   };
 
-  const isVirtual = activeSession.consultantId.startsWith('ai_') || activeSession.consultantId.startsWith('c_ai_');
+  const isVirtual = ehOraculistaDaCasa(activeSession.consultantId);
   if (!isVirtual) {
     const sessionId = activeSession.id;
     void (async () => {
@@ -1347,7 +1343,7 @@ const sendMessage = (text: string): boolean => {
   /** Abre um jogo de verdade: o atendente do site abre e lê; para o profissional, a mesa entra na conversa. */
   const drawOracleCard = async () => {
     if (!activeSession || activeSession.status !== 'active') return;
-    if (activeSession.consultantId.startsWith('ai_') || activeSession.consultantId.startsWith('c_ai_')) {
+    if (ehOraculistaDaCasa(activeSession.consultantId)) {
       sendMessage('Abra um jogo novo para mim.');
       return;
     }
