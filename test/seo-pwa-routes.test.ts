@@ -103,7 +103,8 @@ describe('SEO, Sitemaps XML, Robots, PWA & Android TWA Validation', () => {
     expect(Array.isArray(res.body)).toBe(true);
     expect(res.body[0].target.namespace).toBe('android_app');
     expect(res.body[0].target.package_name).toBe('com.portalvipbrasil.bruxosaocipriano');
-    expect(res.body[0].target.sha256_cert_fingerprints.length).toBeGreaterThan(0);
+    expect(res.body[0].target.sha256_cert_fingerprints).toHaveLength(2);
+    expect(res.body[0].target.sha256_cert_fingerprints[0]).toMatch(/^43:AA:D0/);
     for (const chave of res.body[0].target.sha256_cert_fingerprints) expect(chave).toMatch(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
   });
 
