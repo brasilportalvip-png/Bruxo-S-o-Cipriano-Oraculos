@@ -178,7 +178,7 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
               }`}
             >
               <Compass className="w-3.5 h-3.5" />
-              Especialistas
+              Oráculos
             </a>
 
             <a
@@ -554,7 +554,7 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab }) => 
                 }`}
               >
                 <Compass className="w-4 h-4 text-amber-400" />
-                11 Oráculos & Especialistas
+                11 Oráculos
               </a>
 
               <a
