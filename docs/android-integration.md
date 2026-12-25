@@ -7,7 +7,7 @@ Este documento técnico consolida a arquitetura, configurações de build, polí
 ## 1. Identificação do Aplicativo (Preservação Estrita)
 
 * **Nome do Aplicativo**: Bruxo São Cipriano Oráculos — Tarot, Astrologia e Oráculos Online
-* **Package Name / Application ID**: `br.com.bruxosaocipriano.app` (ou o package name registrado no Google Play Console)
+* **Package Name / Application ID**: `com.portalvipbrasil.bruxosaocipriano` (ou o package name registrado no Google Play Console)
 * **Domínio Oficial**: `https://bruxo-s-o-cipriano-oraculos.vercel.app`
 * **Arquitetura Homologada**: Trusted Web Activity (TWA) com fallback para Chrome Custom Tabs e PWA instalável.
 
@@ -32,9 +32,10 @@ Para habilitar a experiência em tela cheia (sem barra de URL do navegador no An
     ],
     "target": {
       "namespace": "android_app",
-      "package_name": "br.com.bruxosaocipriano.app",
+      "package_name": "com.portalvipbrasil.bruxosaocipriano",
       "sha256_cert_fingerprints": [
-        "14:6D:E9:44:C5:9F:9C:23:86:60:A2:68:12:44:FE:33:4F:84:1B:6F:AC:6E:A4:F1:22:03:77:4F:21:76:AB:3D"
+        "43:AA:D0:BA:43:49:E1:50:85:1B:97:89:48:F1:3A:CF:0E:75:1A:C9:F5:50:FC:43:72:0E:2F:6C:AD:B6:24:60",
+        "68:72:33:0A:63:E8:57:C7:8D:11:C8:27:19:DB:A2:EF:80:1C:3D:7E:E0:B9:F1:03:2E:93:9F:64:93:83:19:2E"
       ]
     }
   }
@@ -50,7 +51,7 @@ O aplicativo solicita estritamente as permissões essenciais para conexão de re
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="br.com.bruxosaocipriano.app">
+    package="com.portalvipbrasil.bruxosaocipriano">
 
     <!-- Permissões Estritas e Necessárias -->
     <uses-permission android:name="android.permission.INTERNET" />

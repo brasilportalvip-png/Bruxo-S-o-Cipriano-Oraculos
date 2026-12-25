@@ -21,6 +21,8 @@ import { ORACLE_CATEGORIES } from '../../data/oracleConfig';
 import { normalizarOracleProfileId } from '../../oracle-engine';
 
 interface Props {
+  /** Página /especialistas: só a lista, sem a capa. */
+  soLista?: boolean;
   selectedOracleCategory?: string | null;
   onSelectOracleCategory?: (category: string | null) => void;
   onSelectConsultant: (consultant: Consultant) => void;
@@ -38,6 +40,7 @@ const THEME_KEYWORDS: Record<Exclude<ThemeFocus, 'all'>, string[]> = {
 };
 
 export const ConsultantShowcase: React.FC<Props> = ({
+  soLista = false,
   selectedOracleCategory,
   onSelectOracleCategory,
   onSelectConsultant,
@@ -172,6 +175,10 @@ export const ConsultantShowcase: React.FC<Props> = ({
 
   return (
     <div className="space-y-8 pb-12" id="consultant-showcase-section">
+      {soLista ? (
+        <h1 className="text-center font-serif text-3xl sm:text-4xl font-light text-white">Oraculistas online</h1>
+      ) : (
+      <>
       {/* Capa: a arte do Bruxo, o nome em letra gótica e o caminho para as cartas de São Cipriano.
           Compacta de propósito: os oraculistas continuam aparecendo sem rolar a tela. */}
       <section
@@ -244,6 +251,8 @@ export const ConsultantShowcase: React.FC<Props> = ({
       </section>
 
       <FaixaDoLivro />
+      </>
+      )}
 
       {/* Advanced Filter & Search Hub */}
       <div className="space-y-4" id="advanced-search-hub">

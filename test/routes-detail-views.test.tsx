@@ -36,7 +36,7 @@ describe('TESTES DE ROTAS INDIVIDUAIS: Especialistas, Artigos, Oráculos e 404',
 
     expect(screen.getByText('Rosália de Évora')).toBeTruthy();
     expect(screen.getByText(/Taróloga e Mestra em Baralho Cigano/)).toBeTruthy();
-    expect(screen.getByText('R$ 3,50')).toBeTruthy();
+    expect(screen.getByText('3,50 min do saldo')).toBeTruthy();
   });
 
   it('2. SpecialistDetailPage deve renderizar 404 se o ID do especialista for inexistente', () => {

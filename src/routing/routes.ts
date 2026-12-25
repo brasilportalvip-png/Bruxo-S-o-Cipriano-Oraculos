@@ -5,6 +5,7 @@ export const SITE_ORIGIN = 'https://bruxo-s-o-cipriano-oraculos.vercel.app';
 export type PublicView =
   | 'showcase'
   | 'oracles'
+  | 'specialists'
   | 'oracleDetail'
   | 'specialistDetail'
   | 'blog'
@@ -64,7 +65,7 @@ const ORACLE_TYPE_BY_SLUG: Record<string, OracleType> = {
 const STATIC_NAVIGATION: Record<string, NavigationTarget> = {
   showcase: { path: '/', route: { view: 'showcase' } },
   oracles: { path: '/oraculos', route: { view: 'oracles' } },
-  especialistas: { path: '/especialistas', route: { view: 'oracles' } },
+  especialistas: { path: '/especialistas', route: { view: 'specialists' } },
   blog: { path: '/blog', route: { view: 'blog' } },
   howItWorks: { path: '/como-funciona', route: { view: 'howItWorks' } },
   helpAndPrivacy: { path: '/ajuda-e-privacidade', route: { view: 'helpAndPrivacy' } },
@@ -101,6 +102,8 @@ export function canonicalPathForRoute(route: ParsedRoute): string {
       return '/';
     case 'oracles':
       return '/oraculos';
+    case 'specialists':
+      return '/especialistas';
     case 'oracleDetail':
       return route.param ? `/oraculos/${route.param}` : '/oraculos';
     case 'specialistDetail':
@@ -144,7 +147,7 @@ export function parseRouteLocation(pathname: string, hash = ''): ParsedRoute {
       ? { view: 'specialistDetail', param: consultantId }
       : { view: 'notFound' };
   }
-  if (rawPath === '/especialistas') return { view: 'oracles' };
+  if (rawPath === '/especialistas') return { view: 'specialists' };
 
   if (rawPath.startsWith('/blog/') || rawPath.startsWith('/artigos/')) {
     const prefix = rawPath.startsWith('/blog/') ? '/blog/' : '/artigos/';
