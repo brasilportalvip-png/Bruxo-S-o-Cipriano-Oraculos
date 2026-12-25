@@ -1533,9 +1533,8 @@ app.get(['/.well-known/assetlinks.json', '/assetlinks.json'], (_req: Request, re
       ],
       target: {
         namespace: 'android_app',
-        package_name: 'br.com.bruxosaocipriano.app',
-        // Preencha com a impressão digital SHA-256 da chave do app Android do Bruxo São Cipriano Oráculos.
-        sha256_cert_fingerprints: [],
+        package_name: 'com.portalvipbrasil.bruxosaocipriano',
+        sha256_cert_fingerprints: ['68:72:33:0A:63:E8:57:C7:8D:11:C8:27:19:DB:A2:EF:80:1C:3D:7E:E0:B9:F1:03:2E:93:9F:64:93:83:19:2E'],
       },
     },
   ]);

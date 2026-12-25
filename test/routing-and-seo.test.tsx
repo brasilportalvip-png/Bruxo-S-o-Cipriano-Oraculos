@@ -49,7 +49,8 @@ describe('roteamento público canônico', () => {
 
   it('rejeita identificadores vazios, caminhos aninhados e oráculos inexistentes', () => {
     expect(parseRouteLocation('/oraculos/oraculo-falso')).toEqual({ view: 'notFound' });
-    expect(parseRouteLocation('/especialistas/')).toEqual({ view: 'oracles' });
+    expect(parseRouteLocation('/especialistas/')).toEqual({ view: 'specialists' });
+    expect(canonicalPathForRoute({ view: 'specialists' })).toBe('/especialistas');
     expect(parseRouteLocation('/especialistas/c1/detalhes')).toEqual({ view: 'notFound' });
     expect(parseRouteLocation('/blog/post/subpagina')).toEqual({ view: 'notFound' });
   });

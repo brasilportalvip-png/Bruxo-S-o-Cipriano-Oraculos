@@ -102,8 +102,9 @@ describe('SEO, Sitemaps XML, Robots, PWA & Android TWA Validation', () => {
     expect(res.headers['content-type']).toContain('json');
     expect(Array.isArray(res.body)).toBe(true);
     expect(res.body[0].target.namespace).toBe('android_app');
-    expect(res.body[0].target.package_name).toBe('br.com.bruxosaocipriano.app');
-    expect(Array.isArray(res.body[0].target.sha256_cert_fingerprints)).toBe(true);
+    expect(res.body[0].target.package_name).toBe('com.portalvipbrasil.bruxosaocipriano');
+    expect(res.body[0].target.sha256_cert_fingerprints.length).toBeGreaterThan(0);
+    for (const chave of res.body[0].target.sha256_cert_fingerprints) expect(chave).toMatch(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
   });
 
   // 6. PWA Manifest

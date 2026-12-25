@@ -169,11 +169,9 @@ ${navegacao()}`,
 
   paginas.push({
     caminho: '/especialistas',
-    titulo: tituloSEO('Oraculistas Online: Tarot, Búzios e Baralho Cigano'),
-    descricao: descricaoSEO(
-      'Oraculistas online de tarot, baralho cigano, búzios, astrologia e numerologia. Veja o perfil, o valor por minuto e escolha com quem abrir o jogo agora.',
-    ),
-    palavraChave: 'oraculistas online',
+    titulo: tituloSEO(SEO_PAGINAS.especialistas.titulo),
+    descricao: descricaoSEO(SEO_PAGINAS.especialistas.descricao),
+    palavraChave: SEO_PAGINAS.especialistas.palavraChave,
     ogType: 'website',
     ogImage: ogPadrao,
     jsonLd: [breadcrumbJsonLd([{ nome: 'Especialistas', caminho: '/especialistas' }])],

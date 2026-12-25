@@ -70,7 +70,7 @@ const ArticleDetailPage = lazyWithRetry(() => import('./components/blog/ArticleD
 const NotFoundPage = lazyWithRetry(() => import('./components/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const WorkWithUs = lazyWithRetry(() => import('./components/WorkWithUs').then((m) => ({ default: m.WorkWithUs })));
 
-const PAGINAS_COM_ANUNCIO = new Set(['showcase', 'oracles', 'oracleDetail', 'specialistDetail', 'blog', 'articleDetail', 'howItWorks']);
+const PAGINAS_COM_ANUNCIO = new Set(['showcase', 'specialists', 'oracles', 'oracleDetail', 'specialistDetail', 'blog', 'articleDetail', 'howItWorks']);
 const LIVRO_JSONLD = livroJsonLd(SITE);
 
 /**
@@ -197,6 +197,23 @@ function MainAppContent() {
             </>
           )}
 
+          {currentRoute.view === 'specialists' && (
+            <>
+              <SEOHead
+                title={SEO_PAGINAS.especialistas.titulo}
+                description={SEO_PAGINAS.especialistas.descricao}
+                keywords={SEO_PAGINAS.especialistas.palavraChave}
+                canonicalPath="/especialistas"
+                jsonLd={breadcrumbJsonLd([{ nome: 'Especialistas', caminho: '/especialistas' }])}
+              />
+              <ConsultantShowcase
+                soLista
+                onSelectConsultant={(c) => navigateTo(`especialistas/${c.id}`)}
+                onStartConsultation={handleStartConsultation}
+              />
+            </>
+          )}
+
           {currentRoute.view === 'oracleDetail' && (
             <OracleDetailPage
               oracleId={currentRoute.param || 'tarot'}
@@ -211,7 +228,7 @@ function MainAppContent() {
             <SpecialistDetailPage
               consultantId={currentRoute.param || ''}
               consultants={consultants}
-              onBack={() => navigateTo('oracles')}
+              onBack={() => navigateTo('especialistas')}
               onStartConsultation={handleStartConsultation}
             />
           )}

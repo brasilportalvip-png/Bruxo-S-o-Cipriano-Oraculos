@@ -96,6 +96,12 @@ export const SEO_PAGINAS: Record<string, SeoPagina> = {
     descricao:
       'Bruxo São Cipriano online: as cartas do Grande Livro de São Cipriano, tarot, baralho cigano e búzios com resposta na hora. Faça a sua pergunta agora.',
   },
+  especialistas: {
+    palavraChave: 'oraculistas online',
+    titulo: 'Oraculistas Online: Tarot, Búzios e Baralho Cigano',
+    descricao:
+      'Oraculistas online de tarot, baralho cigano, búzios, astrologia e numerologia. Veja o perfil, o valor por minuto e escolha com quem abrir o jogo agora.',
+  },
   oraculos: {
     palavraChave: 'oráculos online',
     titulo: 'Oráculos Online: São Cipriano, Tarot, Búzios e Mais',
