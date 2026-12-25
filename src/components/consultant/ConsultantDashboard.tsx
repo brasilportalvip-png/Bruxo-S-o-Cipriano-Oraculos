@@ -260,7 +260,7 @@ export const ConsultantDashboard: React.FC = () => {
             {session.mode === 'video' && <VideoMeeting sessionId={session.id} displayName={profile.name} className="w-full h-[430px]" />}
             <div className="max-h-64 overflow-y-auto space-y-2 rounded-xl bg-black/25 p-3">
               {(session.messages || []).length === 0 ? <p className="text-xs text-slate-400">Aguardando a primeira mensagem do cliente.</p> : (session.messages || []).map((item) => (
-                <div key={item.id} className="text-sm"><span className="font-bold text-purple-200">{item.senderName}:</span> <span className="text-slate-200">{item.text}</span> <span className="text-[10px] text-slate-500">{item.timestamp}</span></div>
+                <div key={item.id} className="text-sm"><span className="font-bold text-purple-200">{item.senderName}:</span> <span className="whitespace-pre-wrap text-slate-200">{item.text}</span> <span className="text-[10px] text-slate-500">{item.timestamp}</span></div>
               ))}
             </div>
             <form onSubmit={(event) => { event.preventDefault(); void sendReply(session.id); }} className="flex gap-2 min-w-0">

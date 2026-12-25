@@ -1,3 +1,4 @@
+import { semear, sortearIndice } from '../sorteio.js';
 export interface OduInput {
   fullName: string;
   birthDate: string;
@@ -654,12 +655,6 @@ function limparNome(nome: string): string {
     .replace(/[^A-Z]/g, '');
 }
 
-function somaTexto(texto: string): number {
-  return String(texto || '')
-    .split('')
-    .reduce((soma, char) => soma + char.charCodeAt(0), 0);
-}
-
 function detectarTema(pergunta: string): string {
   const t = normalizar(pergunta);
 
@@ -672,19 +667,11 @@ function detectarTema(pergunta: string): string {
   return 'geral';
 }
 
-function selecionarOduPrincipal(nome: string, data: string, pergunta: string) {
-  const base = somaTexto(limparNome(nome)) + somaTexto(data) + somaTexto(normalizar(pergunta));
-  return ODUS[base % ODUS.length];
-}
-
-function selecionarOduComplementar(nome: string, data: string, pergunta: string) {
-  const base = somaTexto(data + limparNome(nome)) + somaTexto(normalizar(pergunta)) + 7;
-  return ODUS[base % ODUS.length];
-}
-
-function selecionarOduSombra(nome: string, data: string, pergunta: string) {
-  const base = somaTexto(normalizar(pergunta)) + somaTexto(limparNome(nome)) + somaTexto(data) + 13;
-  return ODUS[base % ODUS.length];
+/** Os três odùs do jogo, sorteados um a um, sem repetir. */
+function selecionarOdus(nome: string, data: string, pergunta: string) {
+  const semente = semear(limparNome(nome), data, normalizar(pergunta));
+  const usados = new Set<number>();
+  return [0, 1, 2].map((casa) => ODUS[sortearIndice(semente, casa, ODUS.length, usados)]);
 }
 
 export function buildOduSupremo(input: OduInput) {
@@ -694,9 +681,7 @@ export function buildOduSupremo(input: OduInput) {
 
   const tema = detectarTema(pergunta);
 
-  const principal = selecionarOduPrincipal(nome, nascimento, pergunta);
-  const complementar = selecionarOduComplementar(nome, nascimento, pergunta);
-  const sombra = selecionarOduSombra(nome, nascimento, pergunta);
+  const [principal, complementar, sombra] = selecionarOdus(nome, nascimento, pergunta);
 
   
 const resumoParaOraculo = `

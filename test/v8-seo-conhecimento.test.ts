@@ -45,7 +45,7 @@ describe('V8 — SEO no padrão Yoast', () => {
       expect(o.descricao.length, slug).toBeLessThanOrEqual(156);
       expect(o.titulo.toLowerCase(), slug).toContain(o.palavraChave.split(' ')[0].toLowerCase());
       expect(o.descricao.toLowerCase(), slug).toContain(o.palavraChave.toLowerCase());
-      expect(o.faq.length).toBe(3);
+      expect(o.faq.length).toBe(4);
     }
   });
 
@@ -55,7 +55,7 @@ describe('V8 — SEO no padrão Yoast', () => {
     expect(b.itemListElement[1].item).toBe('https://bruxo-s-o-cipriano-oraculos.vercel.app/oraculos');
     const f: any = faqJsonLd(seoOraculo('tarot')!.faq);
     expect(f['@type']).toBe('FAQPage');
-    expect(JSON.parse(JSON.stringify(f)).mainEntity).toHaveLength(3);
+    expect(JSON.parse(JSON.stringify(f)).mainEntity).toHaveLength(4);
   });
 });
 

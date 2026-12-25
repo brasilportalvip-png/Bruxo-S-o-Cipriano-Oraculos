@@ -76,7 +76,7 @@ const STATIC_NAVIGATION: Record<string, NavigationTarget> = {
   adminDashboard: { path: '/admin', route: { view: 'adminDashboard' } },
 };
 
-const LEGAL_DOCUMENTS = new Set(['termos', 'privacidade', 'cookies', 'reembolso']);
+const LEGAL_DOCUMENTS = new Set(['termos', 'privacidade', 'cookies', 'reembolso', 'excluir-conta']);
 
 function normalizeSegment(value: string): string {
   try {
@@ -163,6 +163,7 @@ export function parseRouteLocation(pathname: string, hash = ''): ParsedRoute {
   if (rawPath === '/reembolso' || rawPath === '/estorno' || normalizedHash === 'reembolso' || normalizedHash === 'estorno') {
     return { view: 'legal', param: 'reembolso' };
   }
+  if (rawPath === '/excluir-conta' || rawPath === '/conta/excluir') return { view: 'legal', param: 'excluir-conta' };
 
   if (rawPath === '/como-funciona' || normalizedHash === 'como-funciona' || normalizedHash === 'howitworks') {
     return { view: 'howItWorks' };
@@ -180,7 +181,7 @@ export function parseRouteLocation(pathname: string, hash = ''): ParsedRoute {
   if (rawPath === '/trabalhe-conosco') return { view: 'workWithUs' };
   if (rawPath === '/painel' || rawPath === '/carteira' || normalizedHash === 'clientdashboard') return { view: 'clientDashboard' };
   if (rawPath === '/admin' || normalizedHash === 'admindashboard') return { view: 'adminDashboard' };
-  if (rawPath === '/' && (!normalizedHash || normalizedHash === 'showcase')) return { view: 'showcase' };
+  if (rawPath === '/' && (!normalizedHash || normalizedHash === 'showcase' || normalizedHash === 'livro')) return { view: 'showcase' };
 
   return { view: 'notFound' };
 }

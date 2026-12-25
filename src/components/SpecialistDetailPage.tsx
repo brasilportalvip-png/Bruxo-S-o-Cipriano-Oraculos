@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, Star, ShieldCheck, Clock, MessageSquare, Video, Calendar, Sparkles } from 'lucide-react';
 import { Consultant, OracleType } from '../types';
+import { ORACLE_CATEGORIES } from '../data/oracleConfig';
 import { SEOHead } from './SEOHead';
 import { breadcrumbJsonLd } from '../seo/yoast';
 import { NotFoundPage } from './NotFoundPage';
@@ -124,7 +125,7 @@ export const SpecialistDetailPage: React.FC<SpecialistDetailPageProps> = ({
           <div className="text-left sm:text-right bg-black/40 p-4 rounded-2xl border border-white/5 w-full sm:w-auto">
             <div className="text-[11px] text-gray-400 uppercase tracking-wider font-semibold">Valor por minuto</div>
             <div className="text-2xl font-black text-white font-mono">
-              R$ {consultant.pricePerMinute.toFixed(2)}
+              R$ {consultant.pricePerMinute.toFixed(2).replace('.', ',')}
             </div>
           </div>
         </div>
@@ -137,14 +138,14 @@ export const SpecialistDetailPage: React.FC<SpecialistDetailPageProps> = ({
           </p>
 
           <div>
-            <span className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">Especialidades Oraculares</span>
+            <span className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">Oráculos que atende</span>
             <div className="flex flex-wrap gap-2">
               {consultant.specialties.map((spec) => (
                 <span
                   key={spec}
                   className="px-3 py-1 bg-purple-950/60 border border-purple-700/50 rounded-full text-xs text-purple-200"
                 >
-                  ✓ {spec.toUpperCase()}
+                  {ORACLE_CATEGORIES[spec as OracleType]?.name || spec}
                 </span>
               ))}
             </div>

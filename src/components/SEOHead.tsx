@@ -44,7 +44,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
   description,
   canonicalPath,
   ogType = 'website',
-  ogImage = `${SITE_ORIGIN}/brand/logo-bruxo-sao-cipriano.png`,
+  ogImage = `${SITE_ORIGIN}/brand/og-bruxo-sao-cipriano.jpg`,
   ogImageAlt = 'Bruxo São Cipriano Oráculos — consultas oraculares online',
   noIndex = false,
   jsonLd,

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldCheck, Lock, Heart, FileText, Scale, Eye, HelpCircle } from 'lucide-react';
+import { ShieldCheck, Lock, Heart, FileText, Scale, HelpCircle, Trash2 } from 'lucide-react';
 import { resolveNavigationTarget } from '../routing/routes';
 
 interface FooterProps {
@@ -50,7 +50,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <div className="pt-1">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/5 border border-white/10 text-[11px] font-mono text-amber-300 rounded-full">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                Conformidade LGPD & Zero-Trust
+                Dados protegidos pela LGPD
               </span>
             </div>
           </div>
@@ -89,7 +89,12 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               <li>
                 {footerLink('reembolso', <><Lock className="w-3.5 h-3.5 text-purple-400" />Política de Cancelamento & Reembolso</>, 'flex items-center gap-1.5 hover:text-amber-300 transition')}
               </li>
-             {footerLink('ajuda', <><HelpCircle className="w-3.5 h-3.5 text-purple-400" />Central de Ajuda & DPO</>, 'flex items-center gap-1.5 hover:text-amber-300 transition')}
+              <li>
+                {footerLink('excluir-conta', <><Trash2 className="w-3.5 h-3.5 text-purple-400" />Excluir conta e dados</>, 'flex items-center gap-1.5 hover:text-amber-300 transition')}
+              </li>
+              <li>
+                {footerLink('ajuda', <><HelpCircle className="w-3.5 h-3.5 text-purple-400" />Ajuda e Privacidade</>, 'flex items-center gap-1.5 hover:text-amber-300 transition')}
+              </li>
             </ul>
           </div>
 
@@ -99,7 +104,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               Pagamentos Seguros
             </h4>
             <p className="text-xs text-gray-400">
-              Processamento seguro e criptografado com o ecossistema Mercado Pago. Tarifação de minutos controlada estritamente pelo servidor.
+              Pagamento processado pelo Mercado Pago. Você paga só os minutos que usa e acompanha tudo no extrato.
             </p>
             <div className="space-y-2 text-xs pt-1">
               <div className="flex items-center gap-2 text-emerald-400 font-medium">
@@ -108,7 +113,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               </div>
               <div className="flex items-center gap-2 text-amber-300 font-medium">
                 <Lock className="w-4 h-4" />
-                <span>Auditoria e Ledger de Minutos</span>
+                <span>Extrato completo de minutos</span>
               </div>
             </div>
           </div>
@@ -117,7 +122,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
         {/* Disclaimer Ético e Legal Obrigatório */}
         <div className="p-4 rounded-xl bg-purple-950/20 border border-purple-900/30 text-center text-[11px] text-gray-400 leading-relaxed">
           <p>
-            <strong className="text-amber-200">Aviso Legal & Ético:</strong> As orientações e leituras oraculares oferecidas na plataforma Bruxo São Cipriano Oráculos destinam-se exclusivamente ao autoconhecimento, reflexão e entretenimento espiritual. Nossos serviços não garantem resultados milagrosos, infalibilidade ou destino imutável, e não substituem sob nenhuma hipótese consultas, diagnósticos ou tratamentos médicos, psicológicos, psiquiátricos, jurídicos ou financeiros profissionais.
+            <strong className="text-amber-200">Aviso:</strong> As orientações e leituras oraculares oferecidas na plataforma Bruxo São Cipriano Oráculos destinam-se exclusivamente ao autoconhecimento, reflexão e entretenimento espiritual. Nossos serviços não garantem resultados milagrosos, infalibilidade ou destino imutável, e não substituem sob nenhuma hipótese consultas, diagnósticos ou tratamentos médicos, psicológicos, psiquiátricos, jurídicos ou financeiros profissionais.
           </p>
         </div>
 

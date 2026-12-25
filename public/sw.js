@@ -1,9 +1,9 @@
 // ==============================================================================
 // Bruxo São Cipriano Oráculos — Service Worker PWA de Produção
-// Versão: 2.8.0
+// Versão: 2.0.0
 // ==============================================================================
 
-const CACHE_NAME = 'bruxo-sao-cipriano-v1.0.0';
+const CACHE_NAME = 'bruxo-sao-cipriano-v2.0.0';
 const OFFLINE_URL = '/index.html';
 
 const PRECACHE_ASSETS = [
@@ -11,11 +11,6 @@ const PRECACHE_ASSETS = [
   '/index.html',
   '/manifest.webmanifest',
   '/brand/logo-bruxo-sao-cipriano.png',
-  '/consultants/mestra-isaura-ervas.webp',
-  '/consultants/cigano-vladimir-estradas.webp',
-  '/consultants/guardia-brigida-corvo.webp',
-  '/consultants/sentinela-ebano-mata.webp',
-  '/consultants/mestre-lazaro-relicario.webp',
   '/image/logo-bruxo-sao-cipriano.png',
   '/favicon.ico',
   '/favicon.png',
@@ -26,7 +21,7 @@ const PRECACHE_ASSETS = [
   '/icons/icon-maskable-512x512.png',
 ];
 
-// URLs que NUNCA devem ser cacheadas (dados privados, sessões, finanças, tokens e APIs de IA)
+// URLs que NUNCA devem ser cacheadas (dados privados, sessões, finanças, tokens e APIs)
 const NEVER_CACHE_PATTERNS = [
   /\/api\//,
   /\/admin/,

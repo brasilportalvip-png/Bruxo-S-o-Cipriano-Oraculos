@@ -1,3 +1,4 @@
+import { semear, sortearIndice } from '../sorteio.js';
 export interface CristaisInput {
   fullName: string;
   birthDate: string;
@@ -941,24 +942,11 @@ function limparNome(nome: string): string {
     .replace(/[^A-Z]/g, '');
 }
 
-function somaTexto(texto: string): number {
-  return Array.from(String(texto || '')).reduce(
-    (total, caractere, indice) =>
-      total + caractere.charCodeAt(0) * (indice + 1),
-    0
-  );
-}
-
 function gerarSemente(input: CristaisInput): number {
-  const nome = limparNome(input.fullName);
-  const nascimento = String(input.birthDate || '').replace(/\D/g, '');
-  const pergunta = normalizar(input.question || '');
-
-  return (
-    somaTexto(nome) * 5 +
-    somaTexto(nascimento) * 7 +
-    somaTexto(pergunta) * 13 +
-    nome.length * 17
+  return semear(
+    limparNome(input.fullName),
+    String(input.birthDate || '').replace(/\D/g, ''),
+    normalizar(input.question || '')
   );
 }
 
@@ -987,20 +975,7 @@ function selecionarCristal(
   deslocamento: number,
   usados: Set<number>
 ): Cristal {
-  let indice =
-    Math.abs(
-      semente +
-      deslocamento * deslocamento * 11 +
-      deslocamento * 23
-    ) % CRISTAIS.length;
-
-  while (usados.has(indice)) {
-    indice = (indice + 1) % CRISTAIS.length;
-  }
-
-  usados.add(indice);
-
-  return CRISTAIS[indice];
+  return CRISTAIS[sortearIndice(semente, deslocamento, CRISTAIS.length, usados)];
 }
 
 function interpretarPorTema(
