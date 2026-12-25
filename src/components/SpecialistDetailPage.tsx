@@ -43,13 +43,12 @@ export const SpecialistDetailPage: React.FC<SpecialistDetailPageProps> = ({
         jsonLd={[
           {
             '@context': 'https://schema.org',
-            '@type': 'Person',
-            name: consultant.name,
-            jobTitle: consultant.title,
+            '@type': 'Service',
+            name: `${consultant.name}: ${consultant.title}`,
             description: consultant.bio,
-            image: consultant.avatar,
+            image: `https://bruxo-s-o-cipriano-oraculos.vercel.app${consultant.avatar}`,
             url: `https://bruxo-s-o-cipriano-oraculos.vercel.app${canonicalUrl}`,
-            worksFor: { '@type': 'Organization', name: 'Bruxo São Cipriano Oráculos', url: 'https://bruxo-s-o-cipriano-oraculos.vercel.app' },
+            provider: { '@type': 'Organization', name: 'Bruxo São Cipriano Oráculos', url: 'https://bruxo-s-o-cipriano-oraculos.vercel.app' },
           },
           breadcrumbJsonLd([
             { nome: 'Especialistas', caminho: '/especialistas' },
@@ -110,15 +109,14 @@ export const SpecialistDetailPage: React.FC<SpecialistDetailPageProps> = ({
             </p>
 
             <div className="flex flex-wrap items-center gap-4 text-xs text-gray-300 pt-1">
-              <span className="flex items-center gap-1 text-amber-400 font-bold">
-                <Star className="w-4 h-4 fill-amber-400" />
-                {consultant.rating.toFixed(1)}
-                <span className="text-gray-400 font-normal">({consultant.totalReviews} avaliações)</span>
-              </span>
-              <span className="text-gray-400">|</span>
-              <span className="text-gray-300">{consultant.totalConsultations} consultas</span>
-              <span className="text-gray-400">|</span>
-              <span className="text-gray-300">{consultant.experienceYears} anos de vivência</span>
+              {consultant.totalReviews > 0 && (
+                <span className="flex items-center gap-1 text-amber-400 font-bold">
+                  <Star className="w-4 h-4 fill-amber-400" />
+                  {consultant.rating.toFixed(1)}
+                  <span className="text-gray-400 font-normal">({consultant.totalReviews} avaliações)</span>
+                </span>
+              )}
+              {consultant.experienceYears > 0 && <span>{consultant.experienceYears} anos de experiência</span>}
             </div>
           </div>
 
@@ -175,7 +173,7 @@ export const SpecialistDetailPage: React.FC<SpecialistDetailPageProps> = ({
       {/* Reviews Section */}
       {consultant.reviews && consultant.reviews.length > 0 && (
         <div className="space-y-4">
-          <h3 className="font-serif text-xl font-light text-white">Avaliações Verificadas de Consulentes</h3>
+          <h3 className="font-serif text-xl font-light text-white">Avaliações de clientes</h3>
           <div className="space-y-3">
             {consultant.reviews.map((rev) => (
               <div key={rev.id} className="p-4 rounded-2xl bg-[#150F26]/60 border border-purple-900/30 space-y-2">

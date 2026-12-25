@@ -151,13 +151,6 @@ export const HelpAndPrivacy: React.FC<{ secundaria?: boolean }> = ({ secundaria 
           </div>
 
           <div className="p-6 rounded-2xl bg-white/5 border border-white/10 space-y-2">
-            <h3 className="text-base font-bold text-amber-300">Quem responde nas consultas?</h3>
-            <p className="text-sm text-gray-200 leading-relaxed">
-              Nos chats com os oraculistas da casa, o atendimento é automático: o jogo é aberto na hora e lido com base no livro da casa. Nas consultas com profissionais cadastrados, quem responde é a própria pessoa, depois de aceitar o chamado.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-white/5 border border-white/10 space-y-2">
             <h3 className="text-base font-bold text-amber-300">Quais as formas de pagamento disponíveis?</h3>
             <p className="text-sm text-gray-200 leading-relaxed">
               Pix e cartão de crédito, pelo Mercado Pago. Os minutos entram na conta assim que o pagamento é confirmado.

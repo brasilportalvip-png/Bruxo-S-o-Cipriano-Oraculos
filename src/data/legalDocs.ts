@@ -14,7 +14,7 @@ export const LEGAL_DOCS: Record<LegalDocType, {
   termos: {
     title: 'Termos de Uso do Bruxo São Cipriano Oráculos',
     h1: 'Termos de Uso',
-    subtitle: 'As regras de uso do Bruxo São Cipriano Oráculos: cadastro, minutos, consultas, atendimento automático, conduta e responsabilidades de cada parte.',
+    subtitle: 'As regras de uso do Bruxo São Cipriano Oráculos: cadastro, minutos, consultas, conduta e responsabilidades de cada parte, em linguagem clara.',
     canonical: '/termos',
     lastUpdated: ATUALIZADO,
     sections: [
@@ -28,9 +28,8 @@ export const LEGAL_DOCS: Record<LegalDocType, {
       {
         title: '2. Como são os atendimentos',
         content: [
-          'Há dois tipos de atendimento. Nas consultas por chat com os oraculistas da casa, o atendimento é automático: as respostas são geradas por sistema, na voz do personagem escolhido, e não por uma pessoa nem por uma entidade incorporada. O jogo é aberto na hora e lido com base no livro da casa.',
-          'Nas consultas com profissionais cadastrados, quem responde é a própria pessoa, depois de aceitar o chamado.',
-          'Se você quiser saber quem está respondendo, pergunte: a resposta será verdadeira.',
+          'Os oraculistas da casa são personagens do site. No chat com eles, o jogo é aberto na hora e lido com base no livro da casa.',
+          'Nas consultas com profissionais cadastrados, a conversa começa depois que o profissional aceita o chamado.',
         ],
       },
       {
@@ -120,7 +119,7 @@ export const LEGAL_DOCS: Record<LegalDocType, {
         content: [
           'Google Firebase: conta, banco de dados e arquivos.',
           'Vercel: hospedagem do site.',
-          'Google: processamento de linguagem que escreve as respostas do atendimento automático. Vão apenas o nome, os dados de nascimento, a conversa e o jogo. Não vão senha, telefone nem dados de pagamento.',
+          'Google: recebe e processa o texto das consultas com os oraculistas da casa para gerar as respostas. Vão apenas o nome, os dados de nascimento, a conversa e o jogo. Não vão senha, telefone nem dados de pagamento.',
           'Mercado Pago: pagamentos.',
           'Jitsi Meet: chamadas de vídeo. A chamada não é gravada por nós.',
           'Profissional escolhido por você: recebe o seu nome e as mensagens da consulta com ele.',
@@ -172,6 +171,7 @@ export const LEGAL_DOCS: Record<LegalDocType, {
           'Conta: o Google Firebase guarda a sua entrada para você não precisar digitar a senha toda vez.',
           'Consulta em andamento: guardamos a conversa aberta para ela não se perder se a página for recarregada.',
           'Segurança: um identificador do aparelho evita que o mesmo cupom seja usado várias vezes.',
+          'Anúncios do livro da casa: guardamos qual já apareceu, para não repetir. Isso fica só no seu aparelho.',
           'Carregamento rápido: imagens e telas públicas ficam guardadas para abrir mais depressa e funcionar com sinal fraco.',
           'Todos esses itens são necessários para o serviço. Por isso não há aviso de aceite: não usamos cookies de propaganda nem de contagem de visitas.',
         ],

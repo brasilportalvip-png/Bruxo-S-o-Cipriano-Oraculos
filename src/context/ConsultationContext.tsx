@@ -8,7 +8,7 @@ import React, {
 } from 'react';
 import { Consultant, ConsultationSession, ChatMessage, OracleType, FinancialTransaction } from '../types';
 import { useAuth } from './AuthContext';
-import { INITIAL_CONSULTANTS } from '../data/mockData';
+import { CONSULTORES_NA_TELA } from '../data/mockData';
 import { auth } from '../firebase';
 import { VIRTUAL_PROFILES } from '../data/virtualProfiles';
 import { montarBoasVindas } from '../utils/timeGreeting';
@@ -126,7 +126,7 @@ export const ConsultationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         return false;
       }
 
-      const consultant = INITIAL_CONSULTANTS.find((item) => item.id === session.consultantId);
+      const consultant = CONSULTORES_NA_TELA.find((item) => item.id === session.consultantId);
       const startedAt = new Date(String(session.startedAt || ''));
       const durationSeconds = Number.isFinite(startedAt.getTime())
         ? Math.max(0, Math.floor((Date.now() - startedAt.getTime()) / 1000))
@@ -194,13 +194,13 @@ export const ConsultationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       const stored = localStorage.getItem('oraculos_consultant_prices');
       if (stored) {
         const overrides = JSON.parse(stored);
-        return INITIAL_CONSULTANTS.map((c) => ({
+        return CONSULTORES_NA_TELA.map((c) => ({
           ...c,
           pricePerMinute: overrides[c.id] !== undefined ? Number(overrides[c.id]) : c.pricePerMinute,
         }));
       }
     } catch {}
-    return INITIAL_CONSULTANTS;
+    return CONSULTORES_NA_TELA;
   });
   const [pastSessions, setPastSessions] = useState<ConsultationSession[]>([]);
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
@@ -280,7 +280,7 @@ export const ConsultationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     : '';
 
 const seenProfileNames = new Set(
-  INITIAL_CONSULTANTS
+  CONSULTORES_NA_TELA
     .map((item) =>
       normalizeProfileName(item.name),
     )
@@ -317,7 +317,7 @@ const uniqueApproved = approved.filter(
   },
 );
   const mergedProfiles = [
-    ...INITIAL_CONSULTANTS,
+    ...CONSULTORES_NA_TELA,
     ...uniqueApproved,
   ];
   const merged = mergedProfiles.filter((profile, index, all) =>
@@ -326,6 +326,10 @@ const uniqueApproved = approved.filter(
 
   return merged
             .filter((profile) => settings[profile.id]?.active !== false)
+            // Profissional só aparece online quando o próprio perfil dele diz isso
+            .map((profile) => (/^c\d+$/.test(profile.id)
+              ? { ...profile, status: approved.find((p) => p.id === profile.id)?.status || ('offline' as const) }
+              : profile))
             .map((profile) => {
               const localOverride = localPricingOverrides[profile.id];
               const remoteSetting = settings[profile.id]?.pricePerMinute;
@@ -420,7 +424,7 @@ const uniqueApproved = approved.filter(
 
         setPastSessions(
           sessionHistory.map((session) => {
-            const consultant = INITIAL_CONSULTANTS.find(
+            const consultant = CONSULTORES_NA_TELA.find(
               (item) => item.id === session.consultantId,
             );
             const durationMinutes = Math.max(
@@ -1149,7 +1153,7 @@ const initialMessage: ChatMessage = {
 
 text: serverSessionStatus === 'waiting'
   ? `Solicitação enviada para ${consultant.name}. Aguarde o profissional aceitar. Nenhum minuto será consumido antes do aceite.`
-  : `Conexão espiritual iniciada com ${consultant.name}. Atendimento por ${mode === 'chat' ? 'Chat ao Vivo' : 'Chamada de Vídeo'}. Consumo: ${serverPricePerMinute.toFixed(2)} min do saldo por minuto de atendimento.`,
+  : `Conexão espiritual iniciada com ${consultant.name}. Atendimento por ${mode === 'chat' ? 'chat' : 'chamada de vídeo'}. Consumo: ${serverPricePerMinute.toFixed(2)} min do saldo por minuto de atendimento.`,
 
 
 timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),

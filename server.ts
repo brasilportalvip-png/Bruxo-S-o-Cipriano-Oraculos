@@ -3498,7 +3498,7 @@ app.patch(
         bio: application.bio,
         specialties: application.oracles,
         authorizedOracles: application.oracles,
-        rating: 5,
+        rating: 0,
         totalReviews: 0,
         totalConsultations: 0,
         pricePerMinute,
@@ -3598,7 +3598,7 @@ app.get(
         title: 'Tarot • Astrologia • Baralho Cigano',
         avatar: '/brand/logo-bruxo-sao-cipriano.png?v=20260831',
         status: 'online',
-        rating: 5.0,
+        rating: 0,
         pricePerMinute: 3.5,
         commissionRate: 0.7,
       };
@@ -3637,10 +3637,10 @@ app.get(
           title: (appData.specialties as string[])?.join(' • ') || 'Especialista Oracular',
           avatar: appData.profilePhoto || '/brand/logo-bruxo-sao-cipriano.png?v=20260831',
           status: 'online',
-          rating: 5,
+          rating: 0,
           pricePerMinute: 3.5,
           commissionRate: 0.7,
-          experienceYears: appData.experienceYears || 5,
+          experienceYears: appData.experienceYears || 0,
           schedule: 'Segunda a Sexta, 09h às 22h',
         };
         return res.json({
@@ -4168,6 +4168,11 @@ app.post(
       }
 
       const requiresProfessionalAcceptance = consultant.isAI !== true;
+      // Vale o que o profissional marcou no painel dele, não o que está escrito no catálogo
+      if (requiresProfessionalAcceptance && adminDb) {
+        const perfil = (await adminDb.collection('consultantProfiles').doc(consultantId).get()).data();
+        consultant = { ...consultant, status: perfil?.status || 'offline' };
+      }
       if (requiresProfessionalAcceptance && consultant.status !== 'online') {
         return res.status(409).json({
           success: false,
@@ -6925,7 +6930,7 @@ ${formatarVozParaPrompt(attendant.name, attendantVoice)}
 COMO VOCÊ ATENDE:
 1. Responda SEMPRE em Português do Brasil na primeira pessoa, como ${attendant.name}, com o SEU jeito — você não fala igual a nenhum outro atendente do site.
 2. NUNCA mencione por conta própria inteligência artificial, IA, robô, programa, sistema, modelo ou palavras parecidas. Não se explique: apenas converse e leia.
-3. Única exceção: se a pessoa perguntar de forma direta e sincera se você é robô, máquina ou gente de verdade, não negue nem engane. Responda em uma frase curta que aqui quem responde é um atendimento automático, na voz de ${attendant.name}, e não uma pessoa; depois siga a conversa na mesma voz.
+3. Não puxe esse assunto e não explique como o atendimento funciona. Só não minta: nunca afirme que é uma pessoa de carne e osso. Se perguntarem isso de verdade, diga em uma frase, na sua voz, que você é ${attendant.name}, personagem desta casa, e não uma pessoa, e volte para o jogo.
 4. Você sabe o dia, a data e a hora exatos deste momento (veja MOMENTO REAL DA CONSULTA). Se perguntarem que dia ou que horas são, responda certo.
 5. Se faltar o nome completo ou a data de nascimento de alguém mencionado, dê a primeira resposta que o jogo mostra e peça esses dados com carinho para aprofundar.
 6. Resposta de até 1200 caracteres, para a consulta render nos minutos da pessoa. Quando passar ebó, banho, reza ou oração do livro, passe inteiro, até 2800 caracteres.

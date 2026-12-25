@@ -115,16 +115,13 @@ const chosenOracle: OracleType =
           </p>
         </div>
 
-        {/* Rating & Consultations */}
-        <div className="flex items-center justify-between text-sm py-1 border-y border-white/5">
-          <div className="flex items-center gap-1.5">
-            <span className="text-[#d4af37] font-bold text-base">★★★★★</span>
-            <span className="text-xs text-gray-400">({consultant.totalReviews})</span>
+        {/* Só aparece com avaliação de cliente de verdade */}
+        {consultant.totalReviews > 0 && (
+          <div className="flex items-center gap-1.5 text-sm py-1 border-y border-white/5">
+            <span className="text-[#d4af37] font-bold">★ {consultant.rating.toFixed(1)}</span>
+            <span className="text-xs text-gray-400">({consultant.totalReviews} avaliações)</span>
           </div>
-          <span className="text-xs text-gray-400">
-            <strong className="text-white font-mono">{consultant.totalConsultations}</strong> atendimentos
-          </span>
-        </div>
+        )}
 
         {/* Specialties */}
         <div className="flex flex-wrap gap-1.5">

@@ -106,13 +106,14 @@ export const ConsultantProfileModal: React.FC<Props> = ({
                 </div>
                 <p className="text-xs text-purple-300">{consultant.title}</p>
                 <div className="flex items-center justify-center sm:justify-start gap-4 text-xs text-slate-300">
-                  <div className="flex items-center gap-1 text-amber-400 font-bold">
-                    <Star className="w-4 h-4 fill-amber-400" />
-                    <span>{consultant.rating.toFixed(1)}</span>
-                    <span className="text-slate-400 font-normal">({consultant.totalReviews} avaliações)</span>
-                  </div>
-                  <span>•</span>
-                  <span><strong>{consultant.experienceYears} anos</strong> de experiência</span>
+                  {consultant.totalReviews > 0 && (
+                    <span className="flex items-center gap-1 text-amber-400 font-bold">
+                      <Star className="w-4 h-4 fill-amber-400" />
+                      {consultant.rating.toFixed(1)}
+                      <span className="text-slate-400 font-normal">({consultant.totalReviews} avaliações)</span>
+                    </span>
+                  )}
+                  {consultant.experienceYears > 0 && <span><strong>{consultant.experienceYears} anos</strong> de experiência</span>}
                 </div>
               </div>
             </div>
@@ -185,7 +186,7 @@ export const ConsultantProfileModal: React.FC<Props> = ({
             </div>
 
             {/* Reviews Section */}
-            <div className="space-y-3">
+            {consultant.reviews.length > 0 && <div className="space-y-3">
               <h3 className="text-sm font-bold text-amber-200 uppercase tracking-wider">
                 Depoimentos dos Clientes ({consultant.reviews.length})
               </h3>
@@ -204,7 +205,7 @@ export const ConsultantProfileModal: React.FC<Props> = ({
                   </div>
                 ))}
               </div>
-            </div>
+            </div>}
 
             {/* Bottom Actions */}
             <div className="pt-4 border-t border-purple-900/40 grid grid-cols-2 gap-3">

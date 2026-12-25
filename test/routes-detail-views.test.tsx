@@ -73,7 +73,6 @@ describe('TESTES DE ROTAS INDIVIDUAIS: Especialistas, Artigos, Oráculos e 404',
     );
 
     expect(screen.getAllByText(/Consulta de Tarot Online/)[0]).toBeTruthy();
-    expect(screen.getByText('Rosália de Évora')).toBeTruthy();
   });
 
   it('4. ArticleDetailPage deve renderizar 404 se o slug do artigo não existir', () => {

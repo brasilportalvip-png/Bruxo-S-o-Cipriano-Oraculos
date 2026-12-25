@@ -9,6 +9,7 @@ import { MercadoPagoRechargeModal } from './components/MercadoPagoRechargeModal'
 import { SpecialOrderReturn } from './components/SpecialTarotPlan';
 
 import { BookOffer } from './components/BookOffer';
+import { PopupDoLivro } from './components/PopupDoLivro';
 import { SEOHead } from './components/SEOHead';
 import { EfeitosMisticos } from './components/brand/EfeitosMisticos';
 import { SEO_PAGINAS, SITE, breadcrumbJsonLd } from './seo/yoast';
@@ -69,6 +70,7 @@ const ArticleDetailPage = lazyWithRetry(() => import('./components/blog/ArticleD
 const NotFoundPage = lazyWithRetry(() => import('./components/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const WorkWithUs = lazyWithRetry(() => import('./components/WorkWithUs').then((m) => ({ default: m.WorkWithUs })));
 
+const PAGINAS_COM_ANUNCIO = new Set(['showcase', 'oracles', 'oracleDetail', 'specialistDetail', 'blog', 'articleDetail', 'howItWorks']);
 const LIVRO_JSONLD = livroJsonLd(SITE);
 
 /**
@@ -380,6 +382,9 @@ function MainAppContent() {
           onClose={() => setIsRechargeModalOpen(false)}
         />
       )}
+
+      {/* Anúncios do livro, só nas páginas de passeio */}
+      <PopupDoLivro pausado={Boolean(activeSession) || isRechargeModalOpen || /[?&]pagamento=/.test(window.location.search) || !PAGINAS_COM_ANUNCIO.has(currentRoute.view)} />
 
       {/* Volta do Mercado Pago do Plano Especial: envio do comprovante no WhatsApp */}
       <SpecialOrderReturn />
