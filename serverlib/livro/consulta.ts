@@ -3,11 +3,15 @@ import { montarContextoConsulta, type ContextoConsulta, type DadosNatais } from 
 import type { DataCivil } from '../../src/oracle-engine/temporal/temporalContext.js';
 import { requireBookContext, type BookQuestion } from '../services/bookContextService.js';
 import { perguntasLivres } from '../services/bookSubjects.js';
-import { abrirMesa } from './mesa.js';
+import { abrirMesa, type Peca } from './mesa.js';
 import { cidadeNaConversa, ehDoLivro, escolherTurno, perguntaDoNovoJogo, type JogoGuardado, type Turno } from './turno.js';
 
 const iso = (d: DataCivil) => `${d.ano}-${String(d.mes).padStart(2, '0')}-${String(d.dia).padStart(2, '0')}`;
 const horaCerta = (h?: string | null) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(h || '')) ? String(h) : null);
+
+/** O cadastro antigo já vinha com 12:00 preenchido: só vale como hora de nascimento se a pessoa confirmar na conversa. */
+export const horaDoCadastro = (hora: string | null | undefined, falas: string[]): string | null =>
+  (hora === '12:00' && !falas.some((f) => /meio[\s-]?dia|\b12\s?(h|:00)/i.test(f)) ? null : hora || null);
 
 export interface ConsultaPronta {
   turno: Turno;
@@ -17,6 +21,8 @@ export interface ConsultaPronta {
   /** O que o livro diz do que saiu e do que a pessoa pediu. */
   trechos: string;
   jogo: JogoGuardado | null;
+  /** Tudo o que a leitura de um jogo novo tem de citar. */
+  pecas: Peca[];
 }
 
 export async function prepararConsulta(p: {
@@ -39,13 +45,15 @@ export async function prepararConsulta(p: {
     : p.guardado || { oraculo: p.oraculo, pergunta: p.mensagem, sorte: p.sorte, quando: agora.getTime() };
 
   const lugar = cidadeNaConversa([p.consulente.cidade || '', ...p.textosDaPessoa, p.mensagem]);
+  const consulente = { ...p.consulente, horaNascimento: horaDoCadastro(p.consulente.horaNascimento, [...p.textosDaPessoa, p.mensagem]) };
   const minhas: BookQuestion[] = [];
   const dosOutros: BookQuestion[] = [];
+  const pecas: Peca[] = [];
   const montar = (livro: boolean) => montarContextoConsulta({
     oracleId: p.oraculo,
     pergunta: p.mensagem,
     perguntaDoJogo: jogo.pergunta,
-    consulente: p.consulente,
+    consulente,
     fusoHorario: p.fusoHorario,
     agora,
     // A mesa que continua é aberta de novo na mesma hora e com a mesma sorte: saem as mesmas peças.
@@ -58,13 +66,14 @@ export async function prepararConsulta(p: {
           nome: pessoa.nome, nascimento: iso(pessoa.nascimento), hora: horaCerta(pessoa.hora), lugar: pessoa.consulente ? lugar : null,
         }, agora.getFullYear());
         (pessoa.consulente ? minhas : dosOutros).push(...m.perguntas);
+        pecas.push(...m.pecas);
         return m.texto;
       },
     }),
   });
   let contexto = montar(true);
   const mesa = contexto.resumoOraculoConsulente;
-  if (turno === 'conversa') return { turno, contexto, mesa, trechos: '', jogo: p.guardado };
+  if (turno === 'conversa') return { turno, contexto, mesa, trechos: '', jogo: p.guardado, pecas: [] };
 
   const vistas = new Set<string>();
   const perguntas = [
@@ -75,7 +84,7 @@ export async function prepararConsulta(p: {
   const trechos = await requireBookContext(perguntas);
   // Enquanto o livro não foi enviado ao Cérebro, vale a leitura que o oráculo já trazia.
   if (!trechos) contexto = montar(false);
-  return { turno, contexto, mesa: contexto.resumoOraculoConsulente, trechos, jogo: mesa ? jogo : null };
+  return { turno, contexto, mesa: contexto.resumoOraculoConsulente, trechos, jogo: mesa ? jogo : null, pecas: trechos && turno === 'novo' ? pecas : [] };
 }
 
 /** O que o atendente recebe sobre a mesa e o livro. */
@@ -92,6 +101,8 @@ export function blocoDaMesa(c: ConsultaPronta, oraculo: string): string {
       : `O JOGO ABERTO AGORA (${oraculo}). Não mude, não troque e não acrescente peça nenhuma:`,
     c.mesa || semDados,
     c.trechos || '',
-    c.trechos && c.mesa ? 'Leia TODAS as peças da mesa pelo que o livro diz delas, sem deixar nenhuma de fora, e junte tudo na resposta à pergunta.' : '',
+    c.trechos && c.mesa && c.turno === 'novo'
+      ? `Leia TODAS as peças da mesa pelo que o livro diz delas, sem deixar nenhuma de fora, dizendo o nome de cada uma, e junte tudo na resposta à pergunta. São ${c.pecas.length}: ${c.pecas.map((x) => x.titulo).join('; ')}.`
+      : c.trechos && c.mesa ? 'Responda pelo que o livro diz das peças desta mesa que tocam no que a pessoa perguntou agora.' : '',
   ].filter(Boolean).join('\n');
 }

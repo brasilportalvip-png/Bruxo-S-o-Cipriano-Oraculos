@@ -15,8 +15,8 @@ export const MODALIDADE_DO_SIGNO: Record<Signo, 'Cardinal' | 'Fixo' | 'Mutável'
   Libra: 'Cardinal', Escorpião: 'Fixo', Sagitário: 'Mutável', Capricórnio: 'Cardinal', Aquário: 'Fixo', Peixes: 'Mutável',
 };
 
-export type Astro = 'Sol' | 'Lua' | 'Mercúrio' | 'Vênus' | 'Marte' | 'Júpiter' | 'Saturno' | 'Urano' | 'Netuno';
-export const ASTROS: Astro[] = ['Sol', 'Lua', 'Mercúrio', 'Vênus', 'Marte', 'Júpiter', 'Saturno', 'Urano', 'Netuno'];
+export type Astro = 'Sol' | 'Lua' | 'Mercúrio' | 'Vênus' | 'Marte' | 'Júpiter' | 'Saturno' | 'Urano' | 'Netuno' | 'Plutão';
+export const ASTROS: Astro[] = ['Sol', 'Lua', 'Mercúrio', 'Vênus', 'Marte', 'Júpiter', 'Saturno', 'Urano', 'Netuno', 'Plutão'];
 
 import { localParaUtc, type Lugar } from './lugar.js';
 
@@ -44,6 +44,11 @@ function elementos(astro: Exclude<Astro, 'Lua'> | 'Lua', d: number): Elementos {
     case 'Saturno': return { N: 113.6634 + 2.3898e-5 * d, i: 2.4886 - 1.081e-7 * d, w: 339.3939 + 2.97661e-5 * d, a: 9.55475, e: 0.055546 - 9.499e-9 * d, M: 316.967 + 0.0334442282 * d };
     case 'Urano': return { N: 74.0005 + 1.3978e-5 * d, i: 0.7733 + 1.9e-8 * d, w: 96.6612 + 3.0565e-5 * d, a: 19.18171 - 1.55e-8 * d, e: 0.047318 + 7.45e-9 * d, M: 142.5905 + 0.011725806 * d };
     case 'Netuno': return { N: 131.7806 + 3.0173e-5 * d, i: 1.77 - 2.55e-7 * d, w: 272.8461 - 6.027e-6 * d, a: 30.05826 + 3.313e-8 * d, e: 0.008606 + 2.15e-9 * d, M: 260.2471 + 0.005995147 * d };
+    // Elementos médios do JPL (1800 a 2050), com o nodo levado para o equinócio da data
+    case 'Plutão': {
+      const t = d - 1.5;
+      return { N: 110.30393684 - 3.24019e-7 * t + 3.82394e-5 * t, i: 17.14001206 + 1.319e-9 * t, w: 113.76497945 - 7.8835e-7 * t, a: 39.48211675 - 8.65e-9 * t, e: 0.2488273 + 1.4155e-9 * t, M: 14.86012204 + 0.00397668541 * t };
+    }
   }
 }
 

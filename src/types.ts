@@ -135,6 +135,8 @@ export interface ConsultationSession {
   endTime?: string;
   expiresAt?: string;
   autoEndsAt?: string;
+  /** Início no relógio deste aparelho: o tempo não atrasa com a tela apagada. */
+  inicioMs?: number;
   durationSeconds: number;
 
 // Consumo de minutos registrado quando a consulta começa.
@@ -295,6 +297,8 @@ export interface BlogPost {
 }
 
 export interface FinancialTransaction {
+  /** Entrou no saldo (recarga, bônus, devolução) ou saiu. */
+  entrada?: boolean;
   id: string;
   userId: string;
   userName: string;

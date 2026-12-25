@@ -1,3 +1,4 @@
+import { dec } from '../utils/numeros';
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -30,7 +31,7 @@ import { VideoMeeting } from './VideoMeeting';
 
 export const ConsultationRoom: React.FC = () => {
   const { user } = useAuth();
-  const { activeSession, sendMessage, cancelPendingConsultation, drawOracleCard, endConsultation } = useConsultation();
+  const { activeSession, sendMessage, cancelPendingConsultation, drawOracleCard, endConsultation, sairDaSala } = useConsultation();
 
   const [mode, setMode] = useState<'chat' | 'video'>('chat');
   const [inputText, setInputText] = useState('');
@@ -209,6 +210,7 @@ const [endConsultationError, setEndConsultationError] =
     activeSession.status === 'active'
       ? (Math.ceil(activeSession.durationSeconds / 60) || 1) * activeSession.pricePerMinute
       : 0;
+  const terminou = activeSession.status === 'completed';
 
   const remainingWalletMinutes = Math.max(
     0,
@@ -396,12 +398,12 @@ window.location.assign('/');
           </div>
           <div className="h-4 w-[1px] bg-purple-800/60" />
           <div className="text-xs text-slate-300">
-            Consumo: <strong className="text-amber-300">{consumedWalletMinutes.toFixed(2)} min</strong>
+            Consumo: <strong className="text-amber-300">{dec(terminou ? activeSession.totalCost : consumedWalletMinutes)} min</strong>
           </div>
           <div className="h-4 w-[1px] bg-purple-800/60" />
           <div className="flex items-center gap-1 text-xs text-purple-200">
             <Wallet className="w-3.5 h-3.5 text-amber-400" />
-            <span>Saldo: {remainingWalletMinutes.toFixed(2)} min</span>
+            <span>Saldo: {dec(remainingWalletMinutes)} min</span>
           </div>
         </div>
 
@@ -452,14 +454,14 @@ window.location.assign('/');
         <div className="whitespace-nowrap text-center text-slate-300">
           Usado:{' '}
           <strong className="text-amber-300">
-            {consumedWalletMinutes.toFixed(2)} min
+            {dec(terminou ? activeSession.totalCost : consumedWalletMinutes)} min
           </strong>
         </div>
 
         <div className="flex items-center justify-end gap-1 whitespace-nowrap text-purple-200">
           <Wallet className="w-3.5 h-3.5 text-amber-400" />
           <span>
-            Saldo: {remainingWalletMinutes.toFixed(2)} min
+            Saldo: {dec(remainingWalletMinutes)} min
           </span>
         </div>
       </div>
@@ -605,8 +607,15 @@ window.location.assign('/');
             <div ref={messagesEndRef} />
           </div>
 
+          {terminou && (
+            <div className="px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-[#150F26] border-t border-amber-500/40 flex flex-col sm:flex-row gap-2">
+              <button type="button" onClick={() => sairDaSala(true)} className="flex-1 min-h-12 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm cursor-pointer">Recarregar minutos</button>
+              <button type="button" onClick={() => sairDaSala()} className="flex-1 min-h-12 rounded-xl border border-purple-700 text-slate-200 font-bold text-sm cursor-pointer">Voltar ao início</button>
+            </div>
+          )}
+
           {/* Chat Quick Action Chips */}
-          <div className="p-2 border-t border-purple-900/30 bg-[#150F26]/60 flex items-center gap-2 overflow-x-auto text-xs">
+          <div className={`p-2 border-t border-purple-900/30 bg-[#150F26]/60 items-center gap-2 overflow-x-auto text-xs ${terminou ? 'hidden' : 'flex'}`}>
             <button
               onClick={drawOracleCard}
               className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 rounded-full font-semibold transition-colors cursor-pointer"
@@ -625,7 +634,7 @@ window.location.assign('/');
 
           {/* AI Copilot Drawer */}
           <AnimatePresence>
-            {showAiCopilot && (
+            {showAiCopilot && !terminou && (
               <motion.div
                 initial={{ height: 0, opacity: 0 }}
                 animate={{ height: 'auto', opacity: 1 }}
@@ -672,7 +681,7 @@ window.location.assign('/');
           {/* Input Box */}
           <form
   onSubmit={handleSend}
-  className="px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:p-3 bg-[#150F26] border-t border-purple-900/50 flex items-center gap-2"
+  className={`px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:p-3 bg-[#150F26] border-t border-purple-900/50 items-center gap-2 ${terminou ? 'hidden' : 'flex'}`}
 >
             <input
               type="text"
@@ -696,8 +705,8 @@ window.location.assign('/');
 
       {/* Confirmation Modal to End Session */}
       {showEndConfirm && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#150F26] border border-purple-800/60 rounded-2xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl animate-in zoom-in-95">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex p-4 overflow-y-auto">
+          <div className="bg-[#150F26] border border-purple-800/60 rounded-2xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl animate-in zoom-in-95 m-auto">
             <div className="w-12 h-12 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-400 mx-auto flex items-center justify-center">
               <AlertCircle className="w-6 h-6" />
             </div>
@@ -725,8 +734,8 @@ window.location.assign('/');
 
       {/* Review Modal on Exit */}
       {showReviewModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#150F26] border border-amber-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-in zoom-in-95">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex p-4 overflow-y-auto">
+          <div className="bg-[#150F26] border border-amber-500/40 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-in zoom-in-95 m-auto">
             <div className="text-center space-y-1">
               <span className="text-xs uppercase font-bold text-amber-400 tracking-wider">
   Finalizar Atendimento
